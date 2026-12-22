@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07120d">
+  <title>TheWalk Text · Buenos Aires</title>
+  <link rel="stylesheet" href="/static/daily/styles.css">
+  <script defer src="/static/daily/app.js"></script>
+</head>
+<body>
+  <main class="terminal">
+    <header class="masthead">
+      <pre class="banner" aria-label="TheWalk Text ASCII title">┌────────────────────────────────────────────────────┐
+│  THE WALK / TEXT                         BUENOS AIRES │
+│  virtual pedestrian route · no hardware · no camera │
+└────────────────────────────────────────────────────┘</pre>
+      <p class="status-line"><span class="lamp" aria-hidden="true"></span><span id="connection-state">CONNECTING TO THE WALKER…</span></p>
+    </header>
+
+    <section class="panel" aria-labelledby="position-title">
+      <h1 id="position-title">CURRENT POSITION</h1>
+      <pre id="current-position" class="readout">Loading daily route…</pre>
+      <p id="notice" class="notice" role="status" aria-live="polite"></p>
+      <button id="retry-route" type="button" hidden>Retry today’s route</button>
+    </section>
+
+    <section class="panel" aria-labelledby="map-title">
+      <h2 id="map-title">ASCII MAP · ALL ROUTES MADE</h2>
+      <p class="hint">North is up. Route symbols are listed below the map; overlapping paths use +.</p>
+      <pre id="ascii-map" class="ascii-map" aria-label="ASCII map of route history">Waiting for route history…</pre>
+      <pre id="route-history" class="route-history"></pre>
+    </section>
+
+    <section class="panel" aria-labelledby="stats-title">
+      <h2 id="stats-title">JOURNEY STATISTICS</h2>
+      <pre id="stats" class="readout">Distance walked: —
+Active walking time: —
+Rest time: —
+Total simulated time: —
+Daily routes: —</pre>
+    </section>
+
+    <section class="panel" aria-labelledby="cadence-title">
+      <h2 id="cadence-title">WALK / REST CADENCE</h2>
+      <form id="settings-form" class="settings-form">
+        <label>Walk interval (minutes)
+          <input id="walk-block" name="walk_block_minutes" type="number" min="15" max="720" step="15" value="120" required>
+        </label>
+        <label>Rest delay (minutes)
+          <input id="rest-delay" name="rest_delay_minutes" type="number" min="0" max="360" step="5" value="30" required>
+        </label>
+        <label>Pace (seconds per 100 m)
+          <input id="pace" name="pace_seconds_per_100m" type="number" min="1" max="3600" step="1" value="90" required>
+        </label>
+        <button type="submit">Save shared settings</button>
+      </form>
+      <p class="hint">Settings are shared by visitors and take effect on the next daily leg. Default: two hours walking, then a 30-minute rest.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="journal-title">
+      <h2 id="journal-title">REST-STOP JOURNAL</h2>
+      <p class="hint">Entries describe nearby OpenStreetMap features. They are map-derived notes, not camera observations or a claim that every listed feature is visible from the stop.</p>
+      <div id="journal" class="journal"><p class="empty">No rest stops logged yet.</p></div>
+    </section>
+
+    <details class="panel about" open>
+      <summary>ABOUT THIS PROJECT</summary>
+      <div class="about-copy">
+        <p>TheWalk Text is a shared, text-only virtual walking simulation that begins at the Obelisco in Buenos Aires. On the first visit each Buenos Aires calendar day, it chooses one random bearing, snaps the candidate to the pedestrian network, and keeps it only when a walking route with geometry and directions reaches the snapped point.</p>
+        <p>The position advances at the configured pace. After each walk interval, it pauses for the configured rest delay. At each pause, the journal records nearby named OpenStreetMap features and the routed street when available.</p>
+        <p>There is no camera, GPS, Street View, or physical walker. Journal notes are based on community-mapped data; they cannot tell us exactly what a person would see, whether a sidewalk is legal or safe, or whether map details are current.</p>
+        <p>This is a shared public demo: route history and settings are common to visitors. The free host has no daily scheduler, so a new route is generated when the page is first opened that day; a day with no visit does not get a background route.</p>
+        <p>Routing uses OSRM’s pedestrian profile; nearby mapped features come from OpenStreetMap. Map data © OpenStreetMap contributors.</p>
+      </div>
+    </details>
+
+    <footer>THE WALK / TEXT · BUENOS AIRES · SYNTHETIC JOURNEY · <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">OSM attribution</a></footer>
+  </main>
+</body>
+</html>

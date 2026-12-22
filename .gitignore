@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+data/settings.json
+data/trip.json
+data/daily_walk.json
+data/*.tmp
+.vercel/
+.env
+.env.*
+!.env.example

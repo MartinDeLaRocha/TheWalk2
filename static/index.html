@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111a24">
+  <title>TheWalk Text</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="identity">
+        <div class="wordmark" aria-hidden="true">W</div>
+        <div>
+          <p class="eyebrow">A virtual walk · Buenos Aires</p>
+          <h1>TheWalk <span>Text</span></h1>
+        </div>
+      </div>
+      <div class="local-tag"><span class="pulse"></span> LOCAL · NO DEVICE</div>
+    </header>
+
+    <section class="setup-grid" aria-label="Journey setup">
+      <form id="route-form" class="panel setup-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">01 / ROUTE</p>
+            <h2>Choose a destination</h2>
+          </div>
+          <span class="step-number">01</span>
+        </div>
+        <p class="origin-line"><span class="origin-dot"></span><strong>Start:</strong> Plaza de Mayo, Buenos Aires</p>
+        <label for="destination">Place, address, or <code>latitude,longitude</code></label>
+        <div class="input-row">
+          <input id="destination" name="destination" autocomplete="off" value="Obelisco, Buenos Aires, Argentina" required>
+          <button id="route-button" class="button button-primary" type="submit">Get walking route</button>
+        </div>
+        <p class="helper">The route uses pedestrian paths. A place name is geocoded; coordinates can be entered directly.</p>
+      </form>
+
+      <form id="settings-form" class="panel setup-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">02 / PACE & REST</p>
+            <h2>Simulation settings</h2>
+          </div>
+          <span class="step-number">02</span>
+        </div>
+        <div class="settings-row">
+          <div class="field">
+            <label for="pace">Seconds per 100 m</label>
+            <input id="pace" name="pace" type="number" min="1" max="86400" step="1" value="90" required>
+          </div>
+          <div class="field">
+            <label for="rest-hours">Nightly rest (hours)</label>
+            <input id="rest-hours" name="rest-hours" type="number" min="0" max="12" step="0.5" value="6" required>
+          </div>
+          <div class="field field-time">
+            <label for="rest-start">Rest starts (24-hour)</label>
+            <input id="rest-start" name="rest-start" type="text" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="23:00" value="23:00" required>
+          </div>
+        </div>
+        <div class="settings-footer">
+          <span class="helper">Local time · America/Argentina/Buenos_Aires</span>
+          <button id="save-settings" class="button button-secondary" type="submit">Save settings</button>
+        </div>
+      </form>
+    </section>
+
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+    <section class="journey-grid" aria-label="Walking dashboard">
+      <article class="panel map-panel">
+        <div class="map-heading">
+          <div>
+            <p class="eyebrow">LIVE POSITION</p>
+            <h2 id="map-title">Route map</h2>
+          </div>
+          <div id="journey-status" class="journey-status">Waiting for route</div>
+        </div>
+        <div id="map" role="img" aria-label="Map showing the walking route and simulated person's location"></div>
+        <div class="map-caption">
+          <span><span class="legend-dot legend-walker"></span> Simulated walker</span>
+          <span><span class="legend-line"></span> Walking route</span>
+          <span id="position-text">Position: Plaza de Mayo</span>
+        </div>
+      </article>
+
+      <aside class="panel stats-panel" aria-label="Accumulated journey statistics">
+        <div class="panel-heading stats-heading">
+          <div>
+            <p class="eyebrow">JOURNEY TOTALS</p>
+            <h2>Accumulated stats</h2>
+          </div>
+          <button id="reset-button" class="button button-quiet" type="button" disabled>Reset</button>
+        </div>
+        <div class="progress-copy">
+          <span>Route progress</span><strong id="progress-value">0%</strong>
+        </div>
+        <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+        <div class="stats-grid">
+          <div class="stat-card stat-primary"><span>Distance walked</span><strong id="distance-walked">0 m</strong></div>
+          <div class="stat-card"><span>Distance remaining</span><strong id="distance-remaining">—</strong></div>
+          <div class="stat-card"><span>Walking time</span><strong id="walking-time">0 m</strong></div>
+          <div class="stat-card"><span>Rest time</span><strong id="rest-time">0 m</strong></div>
+          <div class="stat-card"><span>Total elapsed</span><strong id="elapsed-time">0 m</strong></div>
+          <div class="stat-card"><span>Estimated arrival</span><strong id="arrival-time">—</strong></div>
+        </div>
+        <div class="next-direction">
+          <p class="eyebrow">NEXT DIRECTION</p>
+          <p id="next-direction-text">Build a route to see walking directions.</p>
+          <span id="next-direction-distance" class="direction-distance"></span>
+        </div>
+        <button id="start-button" class="button button-start" type="button" disabled>Start virtual walk</button>
+      </aside>
+    </section>
+
+    <section class="panel directions-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">TURN BY TURN</p>
+          <h2>Walking directions</h2>
+        </div>
+        <span id="route-summary" class="route-summary">No route loaded</span>
+      </div>
+      <ol id="directions-list" class="directions-list">
+        <li class="empty-directions">Directions will appear here after you build a route.</li>
+      </ol>
+    </section>
+
+    <footer class="footer-note">
+      <span>Text dashboard only. No physical device required.</span>
+      <span>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></span>
+    </footer>
+  </main>
+</body>
+</html>

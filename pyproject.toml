@@ -1,0 +1,11 @@
+[project]
+name = "thewalk-text-daily"
+version = "0.1.0"
+description = "Shared text-only daily virtual walking dashboard"
+requires-python = ">=3.12"
+dependencies = [
+    "vercel-blob>=0.5.0,<1",
+]
+
+[tool.vercel]
+entrypoint = "wsgi:app"

@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101923">
+  <title>TheWalk · Full route map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <style>
+    :root { color-scheme: dark; --bg:#101923; --panel:#17232f; --line:#283847; --muted:#9aacbb; --text:#f2f6f9; --accent:#37c6f4; --green:#6fdfa6; --orange:#ffb65c; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    .shell { max-width:1500px; margin:0 auto; padding:24px; }
+    header { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin-bottom:18px; }
+    .eyebrow { margin:0 0 5px; color:var(--accent); font-size:11px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; }
+    h1 { margin:0; font-size:clamp(24px,3vw,38px); letter-spacing:-.035em; }
+    .subtitle { margin:7px 0 0; color:var(--muted); }
+    .live { color:var(--green); border:1px solid #315c4b; border-radius:999px; padding:8px 12px; white-space:nowrap; font-size:12px; font-weight:700; }
+    .layout { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(300px,.75fr); gap:16px; align-items:stretch; }
+    .panel { background:var(--panel); border:1px solid var(--line); border-radius:16px; overflow:hidden; box-shadow:0 16px 36px #0002; }
+    #map { height:min(76vh,850px); min-height:520px; background:#dbe4e9; }
+    .map-foot { display:flex; flex-wrap:wrap; gap:14px 24px; padding:12px 16px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+    .key { display:inline-flex; align-items:center; gap:7px; }
+    .dot { width:10px; height:10px; display:inline-block; border-radius:50%; background:var(--green); }
+    .dot.end { background:var(--orange); }
+    .dot.walker { background:#1878d2; box-shadow:0 0 0 3px #1878d244; }
+    .route-key { width:20px; height:4px; background:var(--accent); border-radius:9px; display:inline-block; }
+    .side { display:flex; flex-direction:column; min-height:520px; }
+    .summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:16px; border-bottom:1px solid var(--line); }
+    .metric { padding:11px 12px; border:1px solid var(--line); border-radius:11px; background:#111c26; }
+    .metric small { display:block; color:var(--muted); font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
+    .metric strong { display:block; margin-top:4px; font-size:19px; }
+    .directions-head { padding:15px 17px 10px; }
+    .directions-head h2 { margin:0; font-size:17px; }
+    .steps { margin:0; padding:0 16px 16px; list-style:none; overflow:auto; max-height:calc(76vh - 185px); }
+    .steps li { display:grid; grid-template-columns:28px 1fr auto; gap:9px; align-items:start; padding:10px 2px; border-top:1px solid #263542; }
+    .n { display:grid; place-items:center; width:23px; height:23px; border-radius:50%; background:#213542; color:var(--accent); font-size:11px; font-weight:800; }
+    .instruction { font-size:13px; }
+    .distance { color:var(--muted); font-size:11px; white-space:nowrap; padding-top:3px; }
+    .notice { padding:22px; color:var(--muted); }
+    .leaflet-popup-content-wrapper,.leaflet-popup-tip { background:#17232f; color:var(--text); }
+    .leaflet-control-attribution { font-size:10px !important; }
+    @media (max-width:900px) { .shell{padding:14px}.layout{grid-template-columns:1fr}#map{height:58vh;min-height:400px}.side{min-height:0}.steps{max-height:420px}header{align-items:flex-start;flex-direction:column}.live{align-self:flex-start} }
+    @media print { body{background:#fff;color:#111}.shell{max-width:none;padding:8px}.panel{box-shadow:none;break-inside:avoid}#map{height:68vh}.side{max-height:68vh}.steps{max-height:48vh}.live{color:#147a52} }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <p class="eyebrow">TheWalk · Complete walking route</p>
+        <h1 id="route-title">Loading full route…</h1>
+        <p class="subtitle" id="route-subtitle">Full pedestrian path and turn-by-turn directions</p>
+      </div>
+      <div class="live" id="route-status">LOADING ROUTE</div>
+    </header>
+    <div class="layout">
+      <section class="panel" aria-label="Full walking route map">
+        <div id="map"></div>
+        <div class="map-foot">
+          <span class="key"><i class="dot"></i> Start</span>
+          <span class="key"><i class="dot end"></i> Destination</span>
+          <span class="key"><i class="route-key"></i> Entire walking path</span>
+          <span class="key"><i class="dot walker"></i> Simulated position</span>
+          <span>Map data © OpenStreetMap contributors</span>
+        </div>
+      </section>
+      <aside class="panel side">
+        <div class="summary">
+          <div class="metric"><small>Route distance</small><strong id="distance">—</strong></div>
+          <div class="metric"><small>Directions</small><strong id="step-count">—</strong></div>
+          <div class="metric"><small>Walked</small><strong id="walked">—</strong></div>
+          <div class="metric"><small>Remaining</small><strong id="remaining">—</strong></div>
+        </div>
+        <div class="directions-head"><h2>Turn-by-turn path</h2></div>
+        <ol class="steps" id="steps"><li class="notice">Loading route directions…</li></ol>
+      </aside>
+    </div>
+  </main>
+<script>
+(() => {
+  const map = L.map('map', { scrollWheelZoom: true });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+  }).addTo(map);
+  map.setView([-34.6, -58.4], 11);
+
+  const setText = (id, text) => { document.getElementById(id).textContent = text; };
+  const km = metres => `${(metres / 1000).toFixed(2)} km`;
+  const metres = value => value >= 1000 ? km(value) : `${Math.round(value)} m`;
+
+  async function loadRoute() {
+    try {
+      const response = await fetch('/api/state', { cache: 'no-store' });
+      if (!response.ok) throw new Error(`Dashboard API returned HTTP ${response.status}`);
+      const data = await response.json();
+      const trip = data.trip;
+      if (!trip || !trip.route || !trip.route.geometry || trip.route.geometry.length < 2) {
+        throw new Error('No complete route is loaded in TheWalk.');
+      }
+      const route = trip.route;
+      const origin = data.origin;
+      const destination = trip.destination;
+      const points = route.geometry.map(([lon, lat]) => [lat, lon]);
+      const line = L.polyline(points, { color: '#0c4965', weight: 9, opacity: .26, lineCap: 'round', lineJoin: 'round' }).addTo(map);
+      L.polyline(points, { color: '#20bde9', weight: 5, opacity: .95, lineCap: 'round', lineJoin: 'round' }).addTo(map);
+
+      const start = points[0];
+      const end = points[points.length - 1];
+      L.circleMarker(start, { radius: 8, color: '#0b5734', weight: 2, fillColor: '#6fdfa6', fillOpacity: 1 }).addTo(map)
+        .bindPopup(`<strong>Start</strong><br>${origin.label}`);
+      L.circleMarker(end, { radius: 9, color: '#75430d', weight: 2, fillColor: '#ffb65c', fillOpacity: 1 }).addTo(map)
+        .bindPopup(`<strong>Destination</strong><br>${destination.label}`);
+
+      const status = data.status || {};
+      const position = status.current_position;
+      if (position && position.length === 2 && status.started) {
+        L.circleMarker([position[1], position[0]], { radius: 7, color: '#fff', weight: 2, fillColor: '#1878d2', fillOpacity: 1 }).addTo(map)
+          .bindPopup(`<strong>Simulated position</strong><br>${position[1].toFixed(6)}, ${position[0].toFixed(6)}`);
+      }
+      map.fitBounds(line.getBounds(), { padding: [32, 32], maxZoom: 13 });
+
+      setText('route-title', `${origin.label} → ${destination.label.split(',')[0]}`);
+      setText('route-subtitle', `${destination.label} · Full routed geometry (${route.geometry.length} points)`);
+      setText('route-status', status.completed ? 'ARRIVED' : status.resting_now ? 'RESTING' : status.started ? 'WALK IN PROGRESS' : 'ROUTE READY');
+      setText('distance', km(route.distance_m));
+      setText('step-count', `${route.steps.length}`);
+      setText('walked', metres(status.distance_m || 0));
+      setText('remaining', metres(status.remaining_distance_m ?? route.distance_m));
+
+      const list = document.getElementById('steps');
+      list.replaceChildren();
+      route.steps.forEach((step, index) => {
+        const item = document.createElement('li');
+        const number = document.createElement('span');
+        number.className = 'n';
+        number.textContent = String(index + 1);
+        const text = document.createElement('span');
+        text.className = 'instruction';
+        text.textContent = step.instruction;
+        const distance = document.createElement('span');
+        distance.className = 'distance';
+        distance.textContent = metres(step.distance_m || 0);
+        item.append(number, text, distance);
+        list.append(item);
+      });
+    } catch (error) {
+      setText('route-title', 'Full route map unavailable');
+      setText('route-subtitle', error.message || String(error));
+      setText('route-status', 'NO ROUTE');
+      document.getElementById('steps').innerHTML = '<li class="notice">Check that TheWalk is running and a route has been loaded.</li>';
+    }
+  }
+
+  loadRoute();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,716 @@
+"""Shared, text-only daily virtual-walk state and route journal."""
+
+from copy import deepcopy
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from threading import RLock
+from zoneinfo import ZoneInfo
+import json
+import math
+import random
+import time
+
+import random_route
+import thewalk_core
+
+
+TIMEZONE_NAME = "America/Argentina/Buenos_Aires"
+TIMEZONE = ZoneInfo(TIMEZONE_NAME)
+DEFAULT_ORIGIN = {
+    "label": "Obelisco, Buenos Aires",
+    "lat": -34.6037093,
+    "lon": -58.3816296,
+}
+DEFAULT_SETTINGS = {
+    "pace_seconds_per_100m": 90.0,
+    "walk_block_minutes": 120,
+    "rest_delay_minutes": 30,
+    "timezone": TIMEZONE_NAME,
+    "waypoint_min_distance_m": 7_000.0,
+    "waypoint_max_distance_m": 10_000.0,
+    "max_snap_distance_m": 150.0,
+}
+USER_AGENT = "TheWalkTextDaily/1.0 (virtual walking simulation; OpenStreetMap attribution)"
+OVERPASS_ENDPOINTS = (
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.nchc.org.tw/api/interpreter",
+    "https://overpass.openstreetmap.fr/api/interpreter",
+    "https://overpass.osm.ch/api/interpreter",
+)
+
+
+class DailyWalkError(RuntimeError):
+    """A safe-to-display route or map-data error."""
+
+
+def validate_settings(values):
+    """Validate the walk/rest cadence, pace, and generated-waypoint bounds."""
+    if not isinstance(values, dict):
+        raise ValueError("settings must be a JSON object")
+    merged = {**DEFAULT_SETTINGS, **values}
+    try:
+        pace = float(merged["pace_seconds_per_100m"])
+        walk_minutes = int(merged["walk_block_minutes"])
+        rest_minutes = int(merged["rest_delay_minutes"])
+        min_distance = float(merged["waypoint_min_distance_m"])
+        max_distance = float(merged["waypoint_max_distance_m"])
+        snap_limit = float(merged["max_snap_distance_m"])
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("pace, interval, and distance settings must be numbers") from exc
+    if not math.isfinite(pace) or not 1 <= pace <= 3600:
+        raise ValueError("pace must be between 1 and 3600 seconds per 100 m")
+    if not 15 <= walk_minutes <= 720:
+        raise ValueError("walk interval must be between 15 and 720 minutes")
+    if not 0 <= rest_minutes <= 360:
+        raise ValueError("rest delay must be between 0 and 360 minutes")
+    if not (math.isfinite(min_distance) and math.isfinite(max_distance)
+            and 2_000 <= min_distance <= max_distance <= 30_000):
+        raise ValueError("destination distance range must be between 2 and 30 km")
+    if not math.isfinite(snap_limit) or not 0 <= snap_limit <= 500:
+        raise ValueError("maximum network snap must be between 0 and 500 m")
+    return {
+        "pace_seconds_per_100m": pace,
+        "walk_block_minutes": walk_minutes,
+        "rest_delay_minutes": rest_minutes,
+        "timezone": TIMEZONE_NAME,
+        "waypoint_min_distance_m": min_distance,
+        "waypoint_max_distance_m": max_distance,
+        "max_snap_distance_m": snap_limit,
+    }
+
+
+def _as_aware(value):
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if value.tzinfo is None:
+        raise ValueError("timestamp must include a timezone")
+    return value
+
+
+def _required_active_seconds(route, settings):
+    distance = max(0.0, float(route.get("distance_m") or 0.0))
+    pace = float(settings["pace_seconds_per_100m"])
+    return distance / 100.0 * pace
+
+
+def _finish_elapsed_seconds(active_seconds, walk_block_seconds, rest_delay_seconds):
+    if active_seconds <= 0:
+        return 0.0
+    if rest_delay_seconds <= 0 or walk_block_seconds <= 0:
+        return active_seconds
+    # A rest is required only when more walking remains after the interval.
+    rests = max(0, math.ceil(active_seconds / walk_block_seconds) - 1)
+    return active_seconds + rests * rest_delay_seconds
+
+
+def _active_seconds_at_elapsed(elapsed_seconds, walk_block_seconds, rest_delay_seconds):
+    elapsed = max(0.0, float(elapsed_seconds))
+    if walk_block_seconds <= 0 or rest_delay_seconds <= 0:
+        return elapsed, 0.0, False, 0
+    cycle = walk_block_seconds + rest_delay_seconds
+    cycles = int(elapsed // cycle)
+    remainder = elapsed - cycles * cycle
+    active = cycles * walk_block_seconds + min(remainder, walk_block_seconds)
+    resting = remainder >= walk_block_seconds and remainder < cycle
+    rest_count = cycles + (1 if resting else 0)
+    rest = max(0.0, elapsed - active)
+    return active, rest, resting, rest_count
+
+
+def route_status(route, settings, started_at, now):
+    """Calculate distance, position, ETA, and timed rest state for one leg."""
+    settings = validate_settings(settings)
+    started_at = _as_aware(started_at)
+    now = _as_aware(now)
+    total_distance = max(0.0, float(route.get("distance_m") or 0.0))
+    active_required = _required_active_seconds(route, settings)
+    walk_block = settings["walk_block_minutes"] * 60.0
+    rest_delay = settings["rest_delay_minutes"] * 60.0
+    finish_elapsed = _finish_elapsed_seconds(active_required, walk_block, rest_delay)
+    raw_elapsed = max(0.0, (now.astimezone(timezone.utc) - started_at.astimezone(timezone.utc)).total_seconds())
+    elapsed = min(raw_elapsed, finish_elapsed)
+    active, rest, resting, rest_count = _active_seconds_at_elapsed(elapsed, walk_block, rest_delay)
+    active = min(active, active_required)
+    if active >= active_required:
+        rest = max(0.0, elapsed - active_required)
+        resting = False
+    pace = settings["pace_seconds_per_100m"]
+    walked = min(total_distance, active * 100.0 / pace)
+    position = thewalk_core.position_at_distance(route.get("geometry") or [], walked, total_distance)
+    steps = route.get("steps") or []
+    current_step_index = None
+    for index, step in enumerate(steps):
+        if walked < float(step.get("end_m") or 0.0):
+            current_step_index = index
+            break
+    if current_step_index is None and steps:
+        current_step_index = len(steps) - 1
+    eta = started_at + timedelta(seconds=finish_elapsed)
+    completed = raw_elapsed >= finish_elapsed
+    remaining = max(0.0, total_distance - walked)
+    next_rest_distance = None
+    if rest_delay > 0 and walk_block > 0 and not completed:
+        next_rest_distance = min(total_distance, walk_block / pace * 100.0)
+        rest_index = math.floor(active / walk_block) + 1
+        next_rest_distance = min(total_distance, rest_index * walk_block / pace * 100.0)
+        if next_rest_distance >= total_distance:
+            next_rest_distance = None
+    return {
+        "started": True,
+        "elapsed_seconds": elapsed,
+        "walking_seconds": active,
+        "rest_seconds": rest,
+        "distance_m": walked,
+        "remaining_distance_m": remaining,
+        "progress_percent": 100.0 if total_distance and remaining <= 0.001 else (walked / total_distance * 100.0 if total_distance else 0.0),
+        "current_position": position,
+        "current_step_index": current_step_index,
+        "resting_now": resting and not completed,
+        "rest_count": rest_count,
+        "next_rest_distance_m": next_rest_distance,
+        "completed": completed,
+        "estimated_arrival_at": eta.isoformat(),
+    }
+
+
+def _distance_m(point_a, point_b):
+    lon1, lat1 = math.radians(float(point_a[0])), math.radians(float(point_a[1]))
+    lon2, lat2 = math.radians(float(point_b[0])), math.radians(float(point_b[1]))
+    dlat, dlon = lat2 - lat1, lon2 - lon1
+    hav = math.sin(dlat / 2.0) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2.0) ** 2
+    return 2.0 * 6_371_008.8 * math.atan2(math.sqrt(hav), math.sqrt(max(0.0, 1.0 - hav)))
+
+
+def _route_symbol(index):
+    symbols = "123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+    return symbols[index] if index < len(symbols) else "+"
+
+
+def _grid_point(point, bounds, width, height):
+    lon, lat = float(point[0]), float(point[1])
+    min_lon, min_lat, max_lon, max_lat = bounds
+    x_span = max(max_lon - min_lon, 1e-8)
+    y_span = max(max_lat - min_lat, 1e-8)
+    x = round((lon - min_lon) / x_span * (width - 1))
+    y = round((max_lat - lat) / y_span * (height - 1))
+    return max(0, min(width - 1, x)), max(0, min(height - 1, y))
+
+
+def _draw_line(grid, start, end, symbol):
+    x0, y0 = start
+    x1, y1 = end
+    dx, dy = abs(x1 - x0), abs(y1 - y0)
+    sx = 1 if x0 < x1 else -1
+    sy = 1 if y0 < y1 else -1
+    error = dx - dy
+    while True:
+        previous = grid[y0][x0]
+        if previous == " " or previous == symbol:
+            grid[y0][x0] = symbol
+        elif previous not in ("O", "X"):
+            grid[y0][x0] = "+"
+        if x0 == x1 and y0 == y1:
+            break
+        doubled = 2 * error
+        if doubled > -dy:
+            error -= dy
+            x0 += sx
+        if doubled < dx:
+            error += dx
+            y0 += sy
+
+
+def ascii_route_map(routes, current_position, origin=DEFAULT_ORIGIN, width=58, height=18):
+    """Render every saved route into a compact, north-up ASCII map."""
+    width = max(20, int(width))
+    height = max(8, int(height))
+    points = []
+    for item in routes:
+        route = item.get("route") or {}
+        geometry = route.get("geometry") or []
+        points.extend(geometry)
+    if current_position:
+        points.append(current_position)
+    points.append([origin["lon"], origin["lat"]])
+    min_lon = min(float(point[0]) for point in points)
+    max_lon = max(float(point[0]) for point in points)
+    min_lat = min(float(point[1]) for point in points)
+    max_lat = max(float(point[1]) for point in points)
+    lon_pad = max((max_lon - min_lon) * 0.04, 0.0004)
+    lat_pad = max((max_lat - min_lat) * 0.04, 0.0004)
+    bounds = (min_lon - lon_pad, min_lat - lat_pad, max_lon + lon_pad, max_lat + lat_pad)
+    grid = [[" " for _ in range(width)] for _ in range(height)]
+    legend = []
+    for index, item in enumerate(routes):
+        symbol = _route_symbol(index)
+        geometry = (item.get("route") or {}).get("geometry") or []
+        if not geometry:
+            continue
+        # Downsample very long lines; the ASCII grid cannot show more detail.
+        stride = max(1, math.ceil(len(geometry) / (width * height * 2)))
+        sampled = geometry[::stride]
+        if sampled[-1] != geometry[-1]:
+            sampled.append(geometry[-1])
+        projected = [_grid_point(point, bounds, width, height) for point in sampled]
+        for a, b in zip(projected, projected[1:]):
+            _draw_line(grid, a, b, symbol)
+        date = item.get("date", f"leg {index + 1}")
+        destination = (item.get("destination") or {}).get("label", "checkpoint")
+        legend.append(f"{symbol} {date}: {destination}")
+    start_xy = _grid_point([origin["lon"], origin["lat"]], bounds, width, height)
+    grid[start_xy[1]][start_xy[0]] = "O"
+    if current_position:
+        current_xy = _grid_point(current_position, bounds, width, height)
+        grid[current_xy[1]][current_xy[0]] = "X"
+    lines = ["N ^", "+" + "-" * width + "+"]
+    lines.extend("|" + "".join(row) + "|" for row in grid)
+    lines.append("+" + "-" * width + "+")
+    lines.append("O Obelisco/start   X current position")
+    lines.extend(legend)
+    return "\n".join(lines)
+
+
+def _category(tags):
+    for key in ("amenity", "shop", "leisure", "tourism", "historic", "natural", "public_transport", "highway", "building", "landuse"):
+        if tags.get(key):
+            return f"{key}: {tags[key].replace('_', ' ')}"
+    return "mapped place"
+
+
+def fetch_nearby_features(point, timeout=18, *, endpoints=None, opener=None):
+    """Fetch a small set of named OSM features, trying public mirrors in order."""
+    lat, lon = float(point[1]), float(point[0])
+    query = (
+        f"[out:json][timeout:12];(node(around:180,{lat:.6f},{lon:.6f})[\"name\"];"
+        f"way(around:180,{lat:.6f},{lon:.6f})[\"name\"];"
+        f"relation(around:180,{lat:.6f},{lon:.6f})[\"name\"];);out center;"
+    )
+    from urllib.parse import urlencode
+    from urllib.request import Request, urlopen
+    endpoints = tuple(endpoints or OVERPASS_ENDPOINTS)
+    opener = opener or urlopen
+    payload = None
+    errors = []
+    for endpoint in endpoints:
+        request = Request(
+            endpoint,
+            data=urlencode({"data": query}).encode("utf-8"),
+            headers={"User-Agent": USER_AGENT, "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"},
+            method="POST",
+        )
+        try:
+            with opener(request, timeout=timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            break
+        except Exception as exc:
+            errors.append(f"{endpoint}: {exc}")
+    if payload is None:
+        detail = "; ".join(errors) or "no Overpass endpoints configured"
+        raise DailyWalkError(f"Nearby map lookup unavailable: {detail}")
+    features = []
+    for element in payload.get("elements") or []:
+        tags = element.get("tags") or {}
+        name = str(tags.get("name") or "").strip()
+        if not name:
+            continue
+        if element.get("type") == "node":
+            feature_point = [element.get("lon"), element.get("lat")]
+        else:
+            center = element.get("center") or {}
+            feature_point = [center.get("lon"), center.get("lat")]
+        if None in feature_point:
+            continue
+        distance = _distance_m(point, feature_point)
+        features.append({"name": name, "category": _category(tags), "distance_m": round(distance, 1)})
+    features.sort(key=lambda item: (item["distance_m"], item["name"].casefold()))
+    return features[:6]
+
+
+def describe_rest_stop(features, route_name="", stop_number=1):
+    """Write a restrained, explicitly map-derived note from OSM features."""
+    if features:
+        rendered = "; ".join(
+            f"{item['name']} ({item.get('category', 'mapped place')}, {int(round(float(item.get('distance_m') or 0)))} m away)"
+            for item in features[:5]
+        )
+        lead = f"Rest stop {stop_number}. "
+        if route_name:
+            lead += f"The route step is on {route_name}. "
+        return lead + f"OpenStreetMap lists nearby features: {rendered}. This is map-derived information, not a camera observation."
+    if route_name:
+        return f"Rest stop {stop_number} on {route_name}. No nearby named features were returned by the map lookup; this is not a direct visual observation."
+    return f"Rest stop {stop_number}. No nearby named features were returned by the map lookup; this is not a direct visual observation."
+
+
+def generate_daily_route(origin, settings):
+    """Generate a random-bearing checkpoint, verify the foot snap and route."""
+    from app import build_walking_route
+    options = validate_settings(settings)
+    try:
+        result = random_route.generate_verified_waypoint(
+            origin,
+            rng=random.SystemRandom(),
+            nearest_fn=random_route.osrm_nearest,
+            route_builder=build_walking_route,
+            min_distance_m=options["waypoint_min_distance_m"],
+            max_distance_m=options["waypoint_max_distance_m"],
+            max_snap_distance_m=options["max_snap_distance_m"],
+            max_attempts=20,
+        )
+    except Exception as exc:
+        raise DailyWalkError(f"Could not create today's verified pedestrian route: {exc}") from exc
+    return result
+
+
+VERCEL_STATE_BLOB_PATH = "thewalk/daily-walk-state.json"
+
+
+class VercelBlobStateStore:
+    """Persist the shared state as one private, overwritable Vercel Blob."""
+
+    def __init__(self, *, pathname=VERCEL_STATE_BLOB_PATH, blob_api=None, cache_seconds=60.0, clock=None):
+        self.pathname = str(pathname)
+        self.blob_api = blob_api
+        self.cache_seconds = max(0.0, float(cache_seconds))
+        self.clock = clock or time.monotonic
+        self.lock = RLock()
+        self._cache_loaded = False
+        self._cached_value = None
+        self._cached_at = 0.0
+
+    def _api(self):
+        if self.blob_api is None:
+            try:
+                from vercel.blob import sync as blob_api
+            except ImportError as exc:
+                raise DailyWalkError("The Vercel Blob SDK is not installed") from exc
+            self.blob_api = blob_api
+        return self.blob_api
+
+    def load(self):
+        with self.lock:
+            now = self.clock()
+            if self.cache_seconds and self._cache_loaded and now - self._cached_at < self.cache_seconds:
+                return deepcopy(self._cached_value)
+            try:
+                result = self._api().get_blob(self.pathname, access="private")
+            except FileNotFoundError:
+                result = None
+            if result is None:
+                value = None
+            else:
+                body = getattr(result, "body", None)
+                if hasattr(body, "read"):
+                    body = body.read()
+                if isinstance(body, str):
+                    body = body.encode("utf-8")
+                if not isinstance(body, (bytes, bytearray)):
+                    raise DailyWalkError("Vercel Blob returned an unreadable shared-state object")
+                try:
+                    value = json.loads(body)
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    raise DailyWalkError("Vercel Blob shared state is not valid JSON") from exc
+                if not isinstance(value, dict) or value.get("version") != 1:
+                    raise DailyWalkError("Vercel Blob shared state has an unsupported format")
+            self._cached_value = deepcopy(value)
+            self._cache_loaded = True
+            self._cached_at = now
+            return deepcopy(value)
+
+    def save(self, value):
+        payload = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        with self.lock:
+            self._api().put_blob(
+                self.pathname,
+                payload,
+                access="private",
+                content_type="application/json",
+                allow_overwrite=True,
+                cache_control_max_age=0,
+            )
+            self._cached_value = deepcopy(value)
+            self._cache_loaded = True
+            self._cached_at = self.clock()
+
+
+class DailyWalkState:
+    """Persist one shared public walker and its route/journal history."""
+
+    def __init__(self, data_path=None, *, route_generator=None, feature_loader=None, clock=None, state_store=None):
+        self.data_path = Path(data_path or (Path(__file__).resolve().parent / "data" / "daily_walk.json"))
+        self.state_store = state_store
+        if self.state_store is None:
+            self.data_path.parent.mkdir(parents=True, exist_ok=True)
+        self.route_generator = route_generator or generate_daily_route
+        self.feature_loader = feature_loader or fetch_nearby_features
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self.lock = RLock()
+        self.data = {
+            "version": 1,
+            "settings": dict(DEFAULT_SETTINGS),
+            "route_history": [],
+            "current_leg": None,
+            "last_position": dict(DEFAULT_ORIGIN),
+            "generation_error": None,
+            "last_generation_attempt_at": None,
+        }
+        try:
+            saved = self.state_store.load() if self.state_store else json.loads(self.data_path.read_text(encoding="utf-8"))
+            self._apply_saved_state(saved)
+        except FileNotFoundError:
+            pass
+        except (OSError, json.JSONDecodeError, ValueError, TypeError) as exc:
+            if self.state_store:
+                raise DailyWalkError(f"Could not load shared walker state: {exc}") from exc
+            self.data["settings"] = dict(DEFAULT_SETTINGS)
+            self.data["route_history"] = []
+            self.data["current_leg"] = None
+            self.data["last_position"] = dict(DEFAULT_ORIGIN)
+
+    def _apply_saved_state(self, saved):
+        if saved is None:
+            return
+        if not isinstance(saved, dict) or saved.get("version") != 1:
+            if self.state_store:
+                raise DailyWalkError("Shared walker state has an unsupported format")
+            return
+        self.data.update(deepcopy(saved))
+        self.data["settings"] = validate_settings(saved.get("settings") or {})
+        if not isinstance(self.data.get("route_history"), list):
+            if self.state_store:
+                raise DailyWalkError("Shared walker route history is not a list")
+            self.data["route_history"] = []
+
+    def _reload_from_store(self):
+        if self.state_store is not None:
+            self._apply_saved_state(self.state_store.load())
+
+    def _save(self):
+        if self.state_store is not None:
+            self.state_store.save(self.data)
+            return
+        temporary = self.data_path.with_suffix(self.data_path.suffix + ".tmp")
+        temporary.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), encoding="utf-8")
+        temporary.replace(self.data_path)
+
+    def update_settings(self, values):
+        with self.lock:
+            self._reload_from_store()
+            merged = {**self.data["settings"], **values}
+            self.data["settings"] = validate_settings(merged)
+            self._save()
+            return self.snapshot()
+
+    def retry_generation(self):
+        with self.lock:
+            self._reload_from_store()
+            self.data["generation_error"] = None
+            self.data["last_generation_attempt_at"] = None
+            self._save()
+            return self.snapshot()
+
+    def _local_date(self, now):
+        return _as_aware(now).astimezone(TIMEZONE).date().isoformat()
+
+    def _make_journal_entry(self, leg, stop_index, position, event_time):
+        features = []
+        feature_error = None
+        try:
+            features = self.feature_loader(position) or []
+        except Exception as exc:
+            feature_error = str(exc)
+        route_steps = (leg.get("route") or {}).get("steps") or []
+        walked_m = stop_index * leg["settings"]["walk_block_minutes"] * 60.0 / leg["settings"]["pace_seconds_per_100m"] * 100.0
+        current_name = ""
+        for step in route_steps:
+            if walked_m < float(step.get("end_m") or 0.0):
+                current_name = str(step.get("name") or "")
+                break
+        if not features and feature_error:
+            text = f"Rest stop {stop_index}. Nearby OpenStreetMap lookup failed; only the routed position is known. No direct visual observation is available."
+        else:
+            text = describe_rest_stop(features, current_name, stop_index)
+        return {
+            "date": leg["date"],
+            "stop_number": stop_index,
+            "timestamp": event_time.isoformat(),
+            "position": [round(float(position[0]), 6), round(float(position[1]), 6)],
+            "features": features[:6],
+            "source": "OpenStreetMap nearby-feature lookup",
+            "text": text,
+        }
+
+    def _ensure_journal_entries(self, leg, now, status):
+        settings = leg["settings"]
+        route = leg["route"]
+        active_required = _required_active_seconds(route, settings)
+        block = settings["walk_block_minutes"] * 60.0
+        delay = settings["rest_delay_minutes"] * 60.0
+        if block <= 0 or delay <= 0:
+            return False
+        stops = max(0, math.ceil(active_required / block) - 1)
+        started = _as_aware(leg["started_at"])
+        elapsed = max(0.0, (now.astimezone(timezone.utc) - started.astimezone(timezone.utc)).total_seconds())
+        existing = {int(entry.get("stop_number", 0)) for entry in leg.get("journal", [])}
+        changed = False
+        for stop_number in range(1, stops + 1):
+            stop_elapsed = stop_number * block + (stop_number - 1) * delay
+            if stop_elapsed > elapsed or stop_number in existing:
+                continue
+            stop_distance = min(float(route["distance_m"]), stop_number * block / settings["pace_seconds_per_100m"] * 100.0)
+            position = thewalk_core.position_at_distance(route.get("geometry") or [], stop_distance, route["distance_m"])
+            event_time = started + timedelta(seconds=stop_elapsed)
+            leg.setdefault("journal", []).append(self._make_journal_entry(leg, stop_number, position, event_time))
+            changed = True
+        return changed
+
+    def _archive_current_leg(self, now):
+        leg = self.data.get("current_leg")
+        if not leg:
+            return False
+        status = route_status(leg["route"], leg["settings"], leg["started_at"], now)
+        self._ensure_journal_entries(leg, now, status)
+        archived = deepcopy(leg)
+        archived["distance_walked_m"] = status["distance_m"]
+        archived["walking_seconds"] = status["walking_seconds"]
+        archived["rest_seconds"] = status["rest_seconds"]
+        archived["elapsed_seconds"] = status["elapsed_seconds"]
+        archived["completed"] = status["completed"]
+        archived["rolled_over"] = not status["completed"]
+        archived["end_position"] = status["current_position"] or [archived["destination"]["lon"], archived["destination"]["lat"]]
+        self.data["route_history"].append(archived)
+        self.data["last_position"] = {
+            "label": archived["destination"]["label"] if status["completed"] else "Current simulated position",
+            "lat": float(archived["end_position"][1]),
+            "lon": float(archived["end_position"][0]),
+        }
+        self.data["current_leg"] = None
+        return True
+
+    def _start_today(self, now):
+        origin = deepcopy(self.data.get("last_position") or DEFAULT_ORIGIN)
+        settings = validate_settings(self.data["settings"])
+        result = self.route_generator(origin, settings)
+        if not isinstance(result, dict):
+            raise DailyWalkError("Route generator returned invalid data")
+        destination = result.get("destination") or {}
+        route = result.get("route") or {}
+        if destination.get("lat") is None or destination.get("lon") is None:
+            raise DailyWalkError("Daily destination is missing coordinates")
+        if float(route.get("distance_m") or 0.0) <= 0 or len(route.get("geometry") or []) < 2:
+            raise DailyWalkError("Daily pedestrian route is incomplete")
+        leg = {
+            "date": self._local_date(now),
+            "origin": origin,
+            "destination": destination,
+            "bearing_degrees": round(float(result.get("bearing_degrees") or 0.0) % 360.0, 3),
+            "candidate_distance_m": float(result.get("candidate_distance_m") or 0.0),
+            "snap_distance_m": float(result.get("snap_distance_m") or 0.0),
+            "attempts": int(result.get("attempts") or 1),
+            "rejections": result.get("rejections") or [],
+            "route": route,
+            "settings": settings,
+            "started_at": _as_aware(now).isoformat(),
+            "journal": [],
+        }
+        self.data["current_leg"] = leg
+        self.data["generation_error"] = None
+        self.data["last_generation_attempt_at"] = _as_aware(now).isoformat()
+        return True
+
+    def _refresh(self, now):
+        now = _as_aware(now)
+        today = self._local_date(now)
+        changed = False
+        current = self.data.get("current_leg")
+        if current and current.get("date") != today:
+            changed = self._archive_current_leg(now) or changed
+            current = None
+        if current:
+            status = route_status(current["route"], current["settings"], current["started_at"], now)
+            changed = self._ensure_journal_entries(current, now, status) or changed
+        else:
+            error_at = self.data.get("last_generation_attempt_at")
+            retry_wait = error_at and self.data.get("generation_error") and (now - _as_aware(error_at)).total_seconds() < 600
+            if not retry_wait:
+                try:
+                    changed = self._start_today(now) or changed
+                except Exception as exc:
+                    self.data["generation_error"] = str(exc)
+                    self.data["last_generation_attempt_at"] = now.isoformat()
+                    changed = True
+        if changed:
+            self._save()
+
+    def _public_leg(self, leg, historical=False):
+        route = leg.get("route") or {}
+        route_view = {"distance_m": float(route.get("distance_m") or 0.0)}
+        if not historical:
+            route_view["steps"] = [
+                {
+                    "instruction": str(step.get("instruction") or "Continue"),
+                    "distance_m": float(step.get("distance_m") or 0.0),
+                    "end_m": float(step.get("end_m") or 0.0),
+                }
+                for step in route.get("steps") or []
+            ]
+        result = {
+            "date": leg.get("date"),
+            "origin": deepcopy(leg.get("origin") or {}),
+            "destination": deepcopy(leg.get("destination") or {}),
+            "bearing_degrees": float(leg.get("bearing_degrees") or 0.0),
+            "snap_distance_m": float(leg.get("snap_distance_m") or 0.0),
+            "route": route_view,
+        }
+        if historical:
+            for key in ("distance_walked_m", "walking_seconds", "rest_seconds", "elapsed_seconds", "completed", "rolled_over"):
+                result[key] = leg.get(key)
+        else:
+            result["started_at"] = leg.get("started_at")
+        return result
+
+    def snapshot(self):
+        with self.lock:
+            self._reload_from_store()
+            now = _as_aware(self.clock())
+            self._refresh(now)
+            leg = self.data.get("current_leg")
+            status = route_status(leg["route"], leg["settings"], leg["started_at"], now) if leg else None
+            routes = list(self.data.get("route_history") or [])
+            if leg:
+                routes.append(leg)
+            current_position = status["current_position"] if status else [self.data["last_position"]["lon"], self.data["last_position"]["lat"]]
+            ascii_map = ascii_route_map(routes, current_position, DEFAULT_ORIGIN)
+            stats = {
+                "route_count": len(routes),
+                "distance_m": sum(float(item.get("distance_walked_m") or 0.0) for item in self.data.get("route_history") or []) + (status["distance_m"] if status else 0.0),
+                "walking_seconds": sum(float(item.get("walking_seconds") or 0.0) for item in self.data.get("route_history") or []) + (status["walking_seconds"] if status else 0.0),
+                "rest_seconds": sum(float(item.get("rest_seconds") or 0.0) for item in self.data.get("route_history") or []) + (status["rest_seconds"] if status else 0.0),
+                "elapsed_seconds": sum(float(item.get("elapsed_seconds") or 0.0) for item in self.data.get("route_history") or []) + (status["elapsed_seconds"] if status else 0.0),
+            }
+            journal = []
+            for item in self.data.get("route_history") or []:
+                journal.extend(item.get("journal") or [])
+            if leg:
+                journal.extend(leg.get("journal") or [])
+            return {
+                "origin": deepcopy(DEFAULT_ORIGIN),
+                "settings": deepcopy(self.data["settings"]),
+                "today": self._local_date(now),
+                "current_leg": self._public_leg(leg) if leg else None,
+                "route_history": [self._public_leg(item, historical=True) for item in self.data.get("route_history") or []],
+                "current_position": current_position,
+                "status": status,
+                "stats": stats,
+                "ascii_map": ascii_map,
+                "journal": journal,
+                "generation_error": self.data.get("generation_error"),
+                "shared_state": True,
+                "generated_on_first_visit_each_day": True,
+            }
+
+
+def build_ascii_journal_features(point):
+    """Compatibility wrapper for the default nearby OSM feature lookup."""
+    return fetch_nearby_features(point)
