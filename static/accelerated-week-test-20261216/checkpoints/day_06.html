@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 6: Day 06 — Pampa — TheWalk text test</title>
+<link href="https://unpkg.com/maplibre-gl@6.22.0/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+html,body{height:100%;margin:0;font:15px/1.4 system-ui,-apple-system,sans-serif;color:#132238;background:#eef2f6}
+#header{height:78px;box-sizing:border-box;padding:10px 16px;background:#fff;box-shadow:0 1px 5px #0002;position:relative;z-index:2}
+#title{font-weight:700;font-size:18px} #meta{font-size:13px;color:#435267;margin-top:3px}
+#map{height:calc(100% - 106px);width:100%} #footer{height:28px;box-sizing:border-box;padding:4px 12px;background:#fff;color:#435267;font-size:11px}
+#status{position:absolute;right:16px;top:10px;color:#526173;font-size:12px}
+</style>
+</head>
+<body>
+<div id="header">
+  <div id="title">Day 6 checkpoint — Day 06 — Pampa</div>
+  <div id="meta">Route 7.23 km · bearing 155.2° · pedestrian-network snap 49 m · simulated arrival 2026-12-21T11:47:32.604152-03:00</div>
+  <div id="status">Loading street map…</div>
+</div>
+<div id="map" aria-label="Street map at the verified pedestrian checkpoint"></div>
+<div id="footer">© OpenStreetMap contributors · OpenFreeMap · Vector street map, not Street View photography.</div>
+<script type="module">
+import * as maplibregl from "https://unpkg.com/maplibre-gl@6.22.0/dist/maplibre-gl.mjs";
+const checkpoint = {"day":6,"bearing_degrees":155.23145085359994,"snap_distance_m":48.68236857,"route_distance_m":7229.2,"departure_at":"2026-12-21T09:59:06.324152-03:00","arrival_at":"2026-12-21T11:47:32.604152-03:00","origin":{"label":"Day 05 — Juan Díaz de Solís","lat":-34.669267,"lon":-58.341162},"destination":{"label":"Day 06 — Pampa","lat":-34.716455,"lon":-58.314405},"route_geometry":[[-58.341162,-34.669267],[-58.34117,-34.669528],[-58.340829,-34.669532],[-58.340385,-34.669544],[-58.340296,-34.669549],[-58.340205,-34.669558],[-58.339917,-34.669633],[-58.339429,-34.669913],[-58.338444,-34.670495],[-58.338038,-34.670734],[-58.337636,-34.670981],[-58.336679,-34.671629],[-58.336475,-34.671789],[-58.336132,-34.672059],[-58.33556,-34.672554],[-58.33392,-34.673912],[-58.332937,-34.674679],[-58.332136,-34.675287],[-58.330871,-34.676209],[-58.330378,-34.676539],[-58.329857,-34.676866],[-58.329303,-34.677207],[-58.328705,-34.677575],[-58.328538,-34.677687],[-58.327951,-34.67813],[-58.326841,-34.679011],[-58.323689,-34.681512],[-58.323386,-34.68175],[-58.320222,-34.684243],[-58.319549,-34.684763],[-58.319304,-34.684961],[-58.315916,-34.687611],[-58.313214,-34.689742],[-58.309646,-34.69257],[-58.306898,-34.694748],[-58.306552,-34.695009],[-58.30627,-34.695236],[-58.305979,-34.69547],[-58.305792,-34.695657],[-58.305614,-34.695844],[-58.305329,-34.69616],[-58.30519,-34.69633],[-58.305065,-34.696499],[-58.304877,-34.696782],[-58.304717,-34.697064],[-58.304619,-34.697253],[-58.304539,-34.697437],[-58.304434,-34.697688],[-58.304345,-34.697955],[-58.30427,-34.698238],[-58.304205,-34.698526],[-58.304163,-34.698792],[-58.304135,-34.699062],[-58.304113,-34.699329],[-58.304111,-34.699655],[-58.304151,-34.700054],[-58.30422,-34.700505],[-58.304304,-34.700974],[-58.304375,-34.701351],[-58.304399,-34.701459],[-58.30442,-34.701547],[-58.30445,-34.701645],[-58.304482,-34.70175],[-58.304532,-34.701889],[-58.304585,-34.702019],[-58.304651,-34.702161],[-58.304691,-34.702253],[-58.304726,-34.702332],[-58.30479,-34.702476],[-58.304878,-34.702674],[-58.304962,-34.702862],[-58.305036,-34.70303],[-58.305108,-34.703204],[-58.305159,-34.703349],[-58.305219,-34.70353],[-58.305276,-34.703764],[-58.305306,-34.703921],[-58.305334,-34.704112],[-58.305393,-34.704553],[-58.30541,-34.704708],[-58.305455,-34.705027],[-58.305495,-34.705237],[-58.30556,-34.705512],[-58.305625,-34.705711],[-58.305677,-34.705847],[-58.305774,-34.706032],[-58.305886,-34.706206],[-58.305912,-34.706239],[-58.305997,-34.70635],[-58.306125,-34.706499],[-58.306261,-34.706626],[-58.306342,-34.70669],[-58.306437,-34.706758],[-58.306544,-34.706827],[-58.306669,-34.7069],[-58.306876,-34.707009],[-58.307363,-34.707242],[-58.307529,-34.707318],[-58.307639,-34.707374],[-58.307745,-34.707431],[-58.30785,-34.707503],[-58.308157,-34.707763],[-58.308238,-34.707832],[-58.309268,-34.70872],[-58.310513,-34.709768],[-58.310735,-34.70996],[-58.310885,-34.710119],[-58.310908,-34.710185],[-58.310919,-34.710238],[-58.31092,-34.710252],[-58.310922,-34.710285],[-58.310922,-34.710347],[-58.310914,-34.710426],[-58.310642,-34.710715],[-58.310439,-34.710923],[-58.31023,-34.711141],[-58.310169,-34.711205],[-58.311323,-34.712212],[-58.312303,-34.713048],[-58.313378,-34.713959],[-58.312393,-34.714734],[-58.31346,-34.715638],[-58.314405,-34.716455]]};
+window.mapReady = false;
+window.mapError = null;
+const map = new maplibregl.Map({
+  container: "map",
+  style: "https://tiles.openfreemap.org/styles/liberty",
+  center: [checkpoint.destination.lon, checkpoint.destination.lat],
+  zoom: 15.5,
+  attributionControl: true,
+  cooperativeGestures: true
+});
+map.addControl(new maplibregl.NavigationControl({showCompass: true}), "top-right");
+map.on("error", event => {
+  const message = event && event.error ? event.error.message : "Map loading error";
+  window.mapError = message;
+  document.getElementById("status").textContent = "Map error: " + message;
+});
+map.on("load", () => {
+  map.addSource("verified-route", {
+    type: "geojson",
+    data: {type: "Feature", properties: {}, geometry: {type: "LineString", coordinates: checkpoint.route_geometry}}
+  });
+  map.addLayer({
+    id: "verified-route-line", type: "line", source: "verified-route",
+    layout: {"line-cap": "round", "line-join": "round"},
+    paint: {"line-color": "#dc3f33", "line-width": 5, "line-opacity": 0.88}
+  });
+  map.addSource("checkpoint", {
+    type: "geojson",
+    data: {type: "Feature", properties: {}, geometry: {type: "Point", coordinates: [checkpoint.destination.lon, checkpoint.destination.lat]}}
+  });
+  map.addLayer({
+    id: "checkpoint-dot", type: "circle", source: "checkpoint",
+    paint: {"circle-radius": 9, "circle-color": "#0e7490", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3}
+  });
+  map.once("idle", () => {
+    document.getElementById("status").textContent = "Map ready · checkpoint verified on pedestrian route";
+    window.mapReady = true;
+  });
+});
+</script>
+</body>
+</html>

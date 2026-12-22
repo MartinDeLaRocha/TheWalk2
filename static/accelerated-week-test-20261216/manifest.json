@@ -1,0 +1,240 @@
+{
+  "schema_version": 1,
+  "title": "Accelerated seven-day TheWalk route test",
+  "mode": "synthetic accelerated simulation; one route per simulated day; no real-time waiting",
+  "created_at": "2026-12-16T12:59:25.030653+00:00",
+  "simulated_days": 7,
+  "seed": 20261216,
+  "origin": {
+    "label": "Plaza de Mayo, Buenos Aires",
+    "lat": -34.6084453,
+    "lon": -58.3721787
+  },
+  "start_at": "2026-12-16T09:59:06.324152-03:00",
+  "finish_at": "2026-12-22T12:15:34.254152-03:00",
+  "settings": {
+    "pace_seconds_per_100m": 90.0,
+    "rest_hours_per_night": 6.0,
+    "rest_start_time": "23:00",
+    "timezone": "America/Argentina/Buenos_Aires"
+  },
+  "route_provider": "OSRM foot profile (live)",
+  "total_route_distance_m": 61406.3,
+  "verification": {
+    "candidate": "uniform random bearing and distance range from the prior checkpoint",
+    "snap": "candidate is replaced by the OSRM foot-network nearest point; snap offset is capped",
+    "route": "a pedestrian/foot route with nonempty geometry and direction steps must succeed and end near the snapped point",
+    "limits": "This reduces the chance of selecting an off-network or water-interior coordinate; it does not certify sidewalk legality or rule out bridges and water-adjacent paths.",
+    "max_snap_distance_m": 150.0,
+    "endpoint_tolerance_m": 200.0
+  },
+  "checkpoint_images": {
+    "provider": "OpenFreeMap Liberty vector street map using OpenStreetMap data",
+    "attribution": "© OpenStreetMap contributors · OpenFreeMap",
+    "image_type": "browser-rendered vector street-map snapshots; not street-level photographs or Google Street View",
+    "capture_pages": [
+      "checkpoints/day_01.html",
+      "checkpoints/day_02.html",
+      "checkpoints/day_03.html",
+      "checkpoints/day_04.html",
+      "checkpoints/day_05.html",
+      "checkpoints/day_06.html",
+      "checkpoints/day_07.html"
+    ]
+  },
+  "legs": [
+    {
+      "day": 1,
+      "bearing_degrees": 198.5,
+      "candidate_distance_m": 6513.8,
+      "snap_distance_m": 93.8,
+      "route_distance_m": 9427.4,
+      "origin": {
+        "label": "Plaza de Mayo, Buenos Aires",
+        "lat": -34.6084453,
+        "lon": -58.3721787
+      },
+      "destination": {
+        "label": "Day 01 — Carlos Pellegrini",
+        "lat": -34.663376,
+        "lon": -58.394082
+      },
+      "departure_at": "2026-12-16T09:59:06.324152-03:00",
+      "arrival_at": "2026-12-16T12:20:30.984152-03:00",
+      "attempts": 2,
+      "rejections": [
+        {
+          "attempt": 1,
+          "reason": "nearest walkable segment is 1817 m away"
+        }
+      ],
+      "map_page": "checkpoints/day_01.html",
+      "snapshot_image": "checkpoints/day_01.png"
+    },
+    {
+      "day": 2,
+      "bearing_degrees": 329.551,
+      "candidate_distance_m": 5985.9,
+      "snap_distance_m": 12.1,
+      "route_distance_m": 8763.7,
+      "origin": {
+        "label": "Day 01 — Carlos Pellegrini",
+        "lat": -34.663376,
+        "lon": -58.394082
+      },
+      "destination": {
+        "label": "Day 02 — Muñiz",
+        "lat": -34.616964,
+        "lon": -58.427363
+      },
+      "departure_at": "2026-12-17T09:59:06.324152-03:00",
+      "arrival_at": "2026-12-17T12:10:33.654152-03:00",
+      "attempts": 1,
+      "rejections": [],
+      "map_page": "checkpoints/day_02.html",
+      "snapshot_image": "checkpoints/day_02.png"
+    },
+    {
+      "day": 3,
+      "bearing_degrees": 171.56,
+      "candidate_distance_m": 6468.5,
+      "snap_distance_m": 7.0,
+      "route_distance_m": 7937.7,
+      "origin": {
+        "label": "Day 02 — Muñiz",
+        "lat": -34.616964,
+        "lon": -58.427363
+      },
+      "destination": {
+        "label": "Day 03 — Coronel Murguiondo",
+        "lat": -34.674457,
+        "lon": -58.417029
+      },
+      "departure_at": "2026-12-18T09:59:06.324152-03:00",
+      "arrival_at": "2026-12-18T11:58:10.254152-03:00",
+      "attempts": 1,
+      "rejections": [],
+      "map_page": "checkpoints/day_03.html",
+      "snapshot_image": "checkpoints/day_03.png"
+    },
+    {
+      "day": 4,
+      "bearing_degrees": 22.269,
+      "candidate_distance_m": 7576.6,
+      "snap_distance_m": 38.4,
+      "route_distance_m": 9597.4,
+      "origin": {
+        "label": "Day 03 — Coronel Murguiondo",
+        "lat": -34.674457,
+        "lon": -58.417029
+      },
+      "destination": {
+        "label": "Day 04 — Adolfo Alsina",
+        "lat": -34.611052,
+        "lon": -58.385689
+      },
+      "departure_at": "2026-12-19T09:59:06.324152-03:00",
+      "arrival_at": "2026-12-19T12:23:03.984152-03:00",
+      "attempts": 1,
+      "rejections": [],
+      "map_page": "checkpoints/day_04.html",
+      "snapshot_image": "checkpoints/day_04.png"
+    },
+    {
+      "day": 5,
+      "bearing_degrees": 148.008,
+      "candidate_distance_m": 7632.6,
+      "snap_distance_m": 28.4,
+      "route_distance_m": 9353.2,
+      "origin": {
+        "label": "Day 04 — Adolfo Alsina",
+        "lat": -34.611052,
+        "lon": -58.385689
+      },
+      "destination": {
+        "label": "Day 05 — Juan Díaz de Solís",
+        "lat": -34.669267,
+        "lon": -58.341162
+      },
+      "departure_at": "2026-12-20T09:59:06.324152-03:00",
+      "arrival_at": "2026-12-20T12:19:24.204152-03:00",
+      "attempts": 3,
+      "rejections": [
+        {
+          "attempt": 1,
+          "reason": "nearest walkable segment is 1755 m away"
+        },
+        {
+          "attempt": 2,
+          "reason": "nearest walkable segment is 2422 m away"
+        }
+      ],
+      "map_page": "checkpoints/day_05.html",
+      "snapshot_image": "checkpoints/day_05.png"
+    },
+    {
+      "day": 6,
+      "bearing_degrees": 155.231,
+      "candidate_distance_m": 5746.0,
+      "snap_distance_m": 48.7,
+      "route_distance_m": 7229.2,
+      "origin": {
+        "label": "Day 05 — Juan Díaz de Solís",
+        "lat": -34.669267,
+        "lon": -58.341162
+      },
+      "destination": {
+        "label": "Day 06 — Pampa",
+        "lat": -34.716455,
+        "lon": -58.314405
+      },
+      "departure_at": "2026-12-21T09:59:06.324152-03:00",
+      "arrival_at": "2026-12-21T11:47:32.604152-03:00",
+      "attempts": 2,
+      "rejections": [
+        {
+          "attempt": 1,
+          "reason": "nearest walkable segment is 1319 m away"
+        }
+      ],
+      "map_page": "checkpoints/day_06.html",
+      "snapshot_image": "checkpoints/day_06.png"
+    },
+    {
+      "day": 7,
+      "bearing_degrees": 312.064,
+      "candidate_distance_m": 6864.2,
+      "snap_distance_m": 4.3,
+      "route_distance_m": 9097.7,
+      "origin": {
+        "label": "Day 06 — Pampa",
+        "lat": -34.716455,
+        "lon": -58.314405
+      },
+      "destination": {
+        "label": "Day 07 — Limay",
+        "lat": -34.675059,
+        "lon": -58.370166
+      },
+      "departure_at": "2026-12-22T09:59:06.324152-03:00",
+      "arrival_at": "2026-12-22T12:15:34.254152-03:00",
+      "attempts": 4,
+      "rejections": [
+        {
+          "attempt": 1,
+          "reason": "nearest walkable segment is 1206 m away"
+        },
+        {
+          "attempt": 2,
+          "reason": "nearest walkable segment is 701 m away"
+        },
+        {
+          "attempt": 3,
+          "reason": "nearest walkable segment is 292 m away"
+        }
+      ],
+      "map_page": "checkpoints/day_07.html",
+      "snapshot_image": "checkpoints/day_07.png"
+    }
+  ]
+}

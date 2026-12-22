@@ -52,18 +52,9 @@ function renderJournal(entries) {
     const meta = document.createElement("div");
     meta.className = "meta";
     meta.textContent = `${entry.date} · stop ${entry.stop_number} · ${localTime(entry.timestamp)} · ${entry.source}`;
-    block.append(meta);
-    if (entry.image) {
-      const image = document.createElement("img");
-      image.className = "journal-map";
-      image.src = entry.image;
-      image.alt = `Street map at rest stop ${entry.stop_number}`;
-      image.loading = "lazy";
-      block.append(image);
-    }
     const text = document.createElement("p");
     text.textContent = entry.text;
-    block.append(text);
+    block.append(meta, text);
     target.append(block);
   });
 }
@@ -116,6 +107,10 @@ function renderState(state) {
     `Simulated walk + rest time: ${duration(stats.elapsed_seconds)}`,
     `Daily routes made: ${stats.route_count || 0}`,
   ].join("\n");
+  const settings = state.settings || {};
+  byId("walk-block").value = settings.walk_block_minutes ?? 120;
+  byId("rest-delay").value = settings.rest_delay_minutes ?? 30;
+  byId("pace").value = settings.pace_seconds_per_100m ?? 90;
   renderJournal(state.journal || []);
 }
 
@@ -128,6 +123,24 @@ async function refresh() {
   }
 }
 
+byId("settings-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector("button[type=submit]");
+  button.disabled = true;
+  try {
+    const state = await api("/api/settings", {
+      walk_block_minutes: Number(byId("walk-block").value),
+      rest_delay_minutes: Number(byId("rest-delay").value),
+      pace_seconds_per_100m: Number(byId("pace").value),
+    });
+    renderState(state);
+    byId("notice").textContent = "Shared settings saved. They apply to the next daily route.";
+  } catch (error) {
+    byId("notice").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 
 byId("retry-route").addEventListener("click", async () => {
   const button = byId("retry-route");

@@ -11,12 +11,10 @@
 <body>
   <main class="terminal">
     <header class="masthead">
-      <pre class="banner" aria-label="TheWalk Text ASCII title">
-┌────────────────────────────────────────────────────┐
-│  THE WALK / TEXT                      BUENOS AIRES │
-│  Based on The Walk by Roni Bandini                 │
-└────────────────────────────────────────────────────┘
-</pre>
+      <pre class="banner" aria-label="TheWalk Text ASCII title">┌────────────────────────────────────────────────────┐
+│  THE WALK / TEXT                         BUENOS AIRES │
+│  virtual pedestrian route · no hardware · no camera │
+└────────────────────────────────────────────────────┘</pre>
       <p class="status-line"><span class="lamp" aria-hidden="true"></span><span id="connection-state">CONNECTING TO THE WALKER…</span></p>
     </header>
 
@@ -34,25 +32,6 @@
       <pre id="route-history" class="route-history"></pre>
     </section>
 
-
-    <section class="panel" aria-labelledby="map-shots-title">
-      <h2 id="map-shots-title">MAP SCREENSHOTS</h2>
-      <p class="hint">Complete map snapshots, both fitted to the whole map: the current route, and every route made today. The interactive map is always current.</p>
-      <div class="map-shots">
-        <figure>
-          <img src="/static/daily/screenshot-full-route.png" width="780" height="380"
-               alt="Complete map of the current walking route with the start, destination and simulated position">
-          <figcaption>Complete map · current leg</figcaption>
-        </figure>
-        <figure>
-          <img src="/static/daily/screenshot-position.png" width="780" height="380"
-               alt="Complete map of every route made today with the simulated position">
-          <figcaption>Complete map · all routes today</figcaption>
-        </figure>
-      </div>
-      <p class="hint" style="margin:12px 0 0"><a href="/static/daily/full-route-map.html">Open the interactive full-route map →</a></p>
-    </section>
-
     <section class="panel" aria-labelledby="stats-title">
       <h2 id="stats-title">JOURNEY STATISTICS</h2>
       <pre id="stats" class="readout">Distance walked: —
@@ -62,18 +41,37 @@ Total simulated time: —
 Daily routes: —</pre>
     </section>
 
+    <section class="panel" aria-labelledby="cadence-title">
+      <h2 id="cadence-title">WALK / REST CADENCE</h2>
+      <form id="settings-form" class="settings-form">
+        <label>Walk interval (minutes)
+          <input id="walk-block" name="walk_block_minutes" type="number" min="15" max="720" step="15" value="120" required>
+        </label>
+        <label>Rest delay (minutes)
+          <input id="rest-delay" name="rest_delay_minutes" type="number" min="0" max="360" step="5" value="30" required>
+        </label>
+        <label>Pace (seconds per 100 m)
+          <input id="pace" name="pace_seconds_per_100m" type="number" min="1" max="3600" step="1" value="90" required>
+        </label>
+        <button type="submit">Save shared settings</button>
+      </form>
+      <p class="hint">Settings are shared by visitors and take effect on the next daily leg. Default: two hours walking, then a 30-minute rest.</p>
+    </section>
 
     <section class="panel" aria-labelledby="journal-title">
       <h2 id="journal-title">REST-STOP JOURNAL</h2>
-      <p class="hint">Entries include a street-map view and a map-derived description. They are not camera observations and cannot show buildings, cars, shops, or people at street level.</p>
+      <p class="hint">Entries describe nearby OpenStreetMap features. They are map-derived notes, not camera observations or a claim that every listed feature is visible from the stop.</p>
       <div id="journal" class="journal"><p class="empty">No rest stops logged yet.</p></div>
     </section>
 
     <details class="panel about" open>
       <summary>ABOUT THIS PROJECT</summary>
       <div class="about-copy">
-        <p>TheWalk Text is a shared, text-only virtual walking simulation that begins at the Obelisco in Buenos Aires. On the first visit each Buenos Aires calendar day, it chooses one random bearing, snaps the candidate to the pedestrian network, and keeps it only when a walking route with geometry and directions reaches the snapped point. When that route is finished it starts the next destination from the arrival point, so the ride continues through the day.</p>
-        <p>The position advances at a fixed pace of 90 seconds per 100 m; after each 120-minute walk interval it pauses for a 30-minute rest. At each pause, the journal records nearby named OpenStreetMap features and the routed street when available.</p>
+        <p>TheWalk Text is a shared, text-only virtual walking simulation that begins at the Obelisco in Buenos Aires. On the first visit each Buenos Aires calendar day, it chooses one random bearing, snaps the candidate to the pedestrian network, and keeps it only when a walking route with geometry and directions reaches the snapped point.</p>
+        <p>The position advances at the configured pace. After each walk interval, it pauses for the configured rest delay. At each pause, the journal records nearby named OpenStreetMap features and the routed street when available.</p>
+        <p>There is no camera, GPS, Street View, or physical walker. Journal notes are based on community-mapped data; they cannot tell us exactly what a person would see, whether a sidewalk is legal or safe, or whether map details are current.</p>
+        <p>This is a shared public demo: route history and settings are common to visitors. The free host has no daily scheduler, so a new route is generated when the page is first opened that day; a day with no visit does not get a background route.</p>
+        <p>Routing uses OSRM’s pedestrian profile; nearby mapped features come from OpenStreetMap. Map data © OpenStreetMap contributors.</p>
       </div>
     </details>
 

@@ -130,37 +130,7 @@ class DailyWalkTests(unittest.TestCase):
         self.assertEqual(next_day["current_leg"]["date"], "2026-12-19")
         self.assertEqual(len(next_day["route_history"]), 1)
 
-    def test_completed_leg_chains_into_a_new_destination_same_day(self):
-        now = [datetime(2026, 12, 18, 9, 0, tzinfo=ZONE)]
-        calls = []
-
-        def route_generator(origin, settings):
-            calls.append(dict(origin))
-            destination = {"label": f"Checkpoint {len(calls)}", "lat": origin["lat"], "lon": origin["lon"] + 0.001}
-            return {"bearing_degrees": 90.0, "candidate_distance_m": 7_000.0,
-                    "destination": destination, "snap_distance_m": 3.0,
-                    "attempts": 1, "rejections": [],
-                    "route": make_route(origin, destination, 100)}
-
-        with TemporaryDirectory() as folder:
-            state = daily_walk.DailyWalkState(
-                Path(folder) / "state.json", route_generator=route_generator,
-                feature_loader=lambda _point: [], clock=lambda: now[0],
-            )
-            first = state.snapshot()
-            self.assertEqual(len(calls), 1)
-
-            now[0] += timedelta(minutes=5)
-            second = state.snapshot()
-
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(second["current_leg"]["date"], "2026-12-18")
-        self.assertEqual(len(second["route_history"]), 1)
-        self.assertEqual(second["route_history"][0]["destination"]["label"], "Checkpoint 1")
-        self.assertNotEqual(second["current_leg"]["destination"]["label"], "Checkpoint 1")
-        self.assertAlmostEqual(second["current_leg"]["origin"]["lon"], first["current_leg"]["destination"]["lon"], places=6)
-
-    def test_rest_journal_uses_a_street_map_and_does_not_list_nearby_places(self):
+    def test_rest_journal_uses_nearby_mapped_features_and_does_not_duplicate(self):
         now = [datetime(2026, 12, 18, 9, 0, tzinfo=ZONE)]
         loaded = []
         features = [{"name": "Plaza de la República", "category": "plaza", "distance_m": 60}]
@@ -173,7 +143,6 @@ class DailyWalkTests(unittest.TestCase):
             state = daily_walk.DailyWalkState(
                 Path(folder) / "state.json", route_generator=make_generated_leg,
                 feature_loader=feature_loader, clock=lambda: now[0],
-                map_image_loader=lambda lat, lon: "/static/daily/rest-maps/test.png",
             )
             state.snapshot()
             now[0] += timedelta(hours=2)
@@ -183,15 +152,9 @@ class DailyWalkTests(unittest.TestCase):
         self.assertTrue(first["status"]["resting_now"])
         self.assertEqual(len(first["journal"]), 1)
         self.assertEqual(len(second["journal"]), 1)
-        text = first["journal"][0]["text"]
-        self.assertNotIn("Plaza de la República", text)
-        self.assertNotIn("Nearby on the map", text)
-        self.assertIn("map, not a photograph", text)
-        self.assertIn("street-map view", text)
-        self.assertEqual(first["journal"][0]["image"], "/static/daily/rest-maps/test.png")
-        self.assertEqual(first["journal"][0]["features"], [])
-        self.assertEqual(len(loaded), 0)
-        self.assertEqual(first["journal"][0]["source"], "Esri street-map image")
+        self.assertIn("Plaza de la República", first["journal"][0]["text"])
+        self.assertEqual(len(loaded), 1)
+        self.assertEqual(first["journal"][0]["source"], "OpenStreetMap nearby-feature lookup")
 
     def test_nearby_lookup_falls_back_when_primary_overpass_is_unavailable(self):
         calls = []

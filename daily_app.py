@@ -7,7 +7,7 @@ import json
 import mimetypes
 import os
 
-from daily_walk import DailyWalkError, DailyWalkState, rest_map_image_url
+from daily_walk import DailyWalkError, DailyWalkState
 
 
 ROOT = Path(__file__).resolve().parent
@@ -36,7 +36,7 @@ def _json_response(start_response, status, payload):
 
 def create_application(state_service=None, static_dir=None):
     """Create an injectable WSGI app for production and isolated tests."""
-    state_service = state_service or DailyWalkState(map_image_loader=rest_map_image_url)
+    state_service = state_service or DailyWalkState()
     static_root = Path(static_dir or DAILY_STATIC_DIR).resolve()
 
     def application(environ, start_response):
