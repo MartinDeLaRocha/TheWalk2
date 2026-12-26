@@ -35,3 +35,8 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 .about-copy p:last-child { margin-bottom:0; }
 footer { margin-top:18px; color:var(--muted); font-size:11px; }
 @media (max-width:600px) { .terminal{padding-top:14px}.panel{padding:13px}.ascii-map{font-size:10px}.settings-form{display:grid}.settings-form label{min-width:0} }
+
+.map-shots { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+.map-shots figure { margin:0; padding:10px; border:1px solid var(--line); background:#09170f; }
+.map-shots img { display:block; width:100%; height:auto; border:1px solid #1d3323; }
+.map-shots figcaption { margin-top:8px; color:var(--muted); font-size:12px; }

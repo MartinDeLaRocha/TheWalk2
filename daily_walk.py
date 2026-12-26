@@ -645,7 +645,10 @@ class DailyWalkState:
 
     def _public_leg(self, leg, historical=False):
         route = leg.get("route") or {}
-        route_view = {"distance_m": float(route.get("distance_m") or 0.0)}
+        route_view = {
+            "distance_m": float(route.get("distance_m") or 0.0),
+            "geometry": [[float(point[0]), float(point[1])] for point in (route.get("geometry") or [])],
+        }
         if not historical:
             route_view["steps"] = [
                 {

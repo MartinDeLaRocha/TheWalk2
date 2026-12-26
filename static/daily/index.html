@@ -11,10 +11,12 @@
 <body>
   <main class="terminal">
     <header class="masthead">
-      <pre class="banner" aria-label="TheWalk Text ASCII title">┌────────────────────────────────────────────────────┐
-│  THE WALK / TEXT                         BUENOS AIRES │
-│  virtual pedestrian route · no hardware · no camera │
-└────────────────────────────────────────────────────┘</pre>
+      <pre class="banner" aria-label="TheWalk Text ASCII title">
+┌────────────────────────────────────────────────────┐
+│  THE WALK / TEXT                      BUENOS AIRES │
+│  virtual pedestrian route · no hardware · no camera│
+└────────────────────────────────────────────────────┘
+</pre>
       <p class="status-line"><span class="lamp" aria-hidden="true"></span><span id="connection-state">CONNECTING TO THE WALKER…</span></p>
     </header>
 
@@ -30,6 +32,25 @@
       <p class="hint">North is up. Route symbols are listed below the map; overlapping paths use +.</p>
       <pre id="ascii-map" class="ascii-map" aria-label="ASCII map of route history">Waiting for route history…</pre>
       <pre id="route-history" class="route-history"></pre>
+    </section>
+
+
+    <section class="panel" aria-labelledby="map-shots-title">
+      <h2 id="map-shots-title">MAP SCREENSHOTS</h2>
+      <p class="hint">Snapshots of today's route: the complete path with the simulated position, and a close-up of where the walker is now. The interactive map is always current.</p>
+      <div class="map-shots">
+        <figure>
+          <img src="/static/daily/screenshot-full-route.png" width="780" height="380"
+               alt="Map of the complete walking route from Obelisco to Velez Sarsfield with the simulated position marked">
+          <figcaption>Complete path · today's route</figcaption>
+        </figure>
+        <figure>
+          <img src="/static/daily/screenshot-position.png" width="780" height="380"
+               alt="Close-up of the route map centered on the walker's current position">
+          <figcaption>Current position · zoom 17</figcaption>
+        </figure>
+      </div>
+      <p class="hint" style="margin:12px 0 0"><a href="/static/daily/full-route-map.html">Open the interactive full-route map →</a></p>
     </section>
 
     <section class="panel" aria-labelledby="stats-title">
