@@ -107,10 +107,6 @@ function renderState(state) {
     `Simulated walk + rest time: ${duration(stats.elapsed_seconds)}`,
     `Daily routes made: ${stats.route_count || 0}`,
   ].join("\n");
-  const settings = state.settings || {};
-  byId("walk-block").value = settings.walk_block_minutes ?? 120;
-  byId("rest-delay").value = settings.rest_delay_minutes ?? 30;
-  byId("pace").value = settings.pace_seconds_per_100m ?? 90;
   renderJournal(state.journal || []);
 }
 
@@ -123,24 +119,6 @@ async function refresh() {
   }
 }
 
-byId("settings-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const button = event.currentTarget.querySelector("button[type=submit]");
-  button.disabled = true;
-  try {
-    const state = await api("/api/settings", {
-      walk_block_minutes: Number(byId("walk-block").value),
-      rest_delay_minutes: Number(byId("rest-delay").value),
-      pace_seconds_per_100m: Number(byId("pace").value),
-    });
-    renderState(state);
-    byId("notice").textContent = "Shared settings saved. They apply to the next daily route.";
-  } catch (error) {
-    byId("notice").textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
-});
 
 byId("retry-route").addEventListener("click", async () => {
   const button = byId("retry-route");

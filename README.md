@@ -10,7 +10,7 @@ Run the shared Buenos Aires virtual walker with:
 python3 daily_app.py
 ```
 
-Open <http://127.0.0.1:8766>. The first visitor on each Buenos Aires calendar day generates one random-bearing destination, snapped to and verified against a pedestrian route. All visitors share the same position, route history, journal, and settings. Defaults are **90 seconds per 100 m**, **120 minutes walking**, then a **30-minute rest**; settings are configurable and apply to the next daily leg. The ASCII dashboard shows current position, all routes, distance/time statistics, the journal, settings, and an About section.
+Open <http://127.0.0.1:8766>. The first visitor on each Buenos Aires calendar day generates one random-bearing destination, snapped to and verified against a pedestrian route. All visitors share the same position, route history, journal, and settings. Defaults are **90 seconds per 100 m**, **120 minutes walking**, then a **30-minute rest**; the dashboard uses those fixed values and no longer exposes settings controls. The ASCII dashboard shows current position, all routes, distance/time statistics, the journal, and an About section.
 
 Rest-stop journal entries use nearby OpenStreetMap labels and route instructions. They are map-derived notes, not camera observations or proof that a person would see a particular feature. OSRM/Overpass are public best-effort services; a free host without scheduled tasks generates a new daily leg only when first visited that day.
 
@@ -101,6 +101,10 @@ Run the standard-library test suite:
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+## Hosting and renewal
+
+The shared dashboard runs on a free PythonAnywhere account at <https://thewalk2.pythonanywhere.com>. That free tier expires **26 January 2027**. Reminder: before that date, extend the account (paid renewal or plan change) or migrate the demo to another host, otherwise the site goes offline. Check the account at <https://www.pythonanywhere.com> and act well before the expiry.
 
 ## License and attribution
 
