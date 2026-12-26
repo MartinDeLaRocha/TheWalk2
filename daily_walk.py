@@ -623,23 +623,31 @@ class DailyWalkState:
         now = _as_aware(now)
         today = self._local_date(now)
         changed = False
-        current = self.data.get("current_leg")
-        if current and current.get("date") != today:
-            changed = self._archive_current_leg(now) or changed
-            current = None
-        if current:
-            status = route_status(current["route"], current["settings"], current["started_at"], now)
-            changed = self._ensure_journal_entries(current, now, status) or changed
-        else:
+        # Chain finished legs into a new destination so the ride continues
+        # through the day with its scheduled rest pauses.
+        for _ in range(8):
+            current = self.data.get("current_leg")
+            if current and current.get("date") != today:
+                changed = self._archive_current_leg(now) or changed
+                continue
+            if current:
+                status = route_status(current["route"], current["settings"], current["started_at"], now)
+                if not status["completed"]:
+                    self._ensure_journal_entries(current, now, status)
+                    break
+                changed = self._archive_current_leg(now) or changed
+                continue
             error_at = self.data.get("last_generation_attempt_at")
             retry_wait = error_at and self.data.get("generation_error") and (now - _as_aware(error_at)).total_seconds() < 600
-            if not retry_wait:
-                try:
-                    changed = self._start_today(now) or changed
-                except Exception as exc:
-                    self.data["generation_error"] = str(exc)
-                    self.data["last_generation_attempt_at"] = now.isoformat()
-                    changed = True
+            if retry_wait:
+                break
+            try:
+                changed = self._start_today(now) or changed
+            except Exception as exc:
+                self.data["generation_error"] = str(exc)
+                self.data["last_generation_attempt_at"] = now.isoformat()
+                changed = True
+            break
         if changed:
             self._save()
 

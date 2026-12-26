@@ -10,9 +10,9 @@ Run the shared Buenos Aires virtual walker with:
 python3 daily_app.py
 ```
 
-Open <http://127.0.0.1:8766>. The first visitor on each Buenos Aires calendar day generates one random-bearing destination, snapped to and verified against a pedestrian route. All visitors share the same position, route history, journal, and settings. Defaults are **90 seconds per 100 m**, **120 minutes walking**, then a **30-minute rest**; the dashboard uses those fixed values and no longer exposes settings controls. The ASCII dashboard shows current position, all routes, distance/time statistics, the journal, and an About section.
+Open <http://127.0.0.1:8766>. The first visitor on each Buenos Aires calendar day generates a random-bearing destination, snapped to and verified against a pedestrian route. When that route is finished, the walker archives the leg and starts the next random destination from the arrival point, so the ride continues through the day with the same rest cadence; the next Buenos Aires day starts from the last position. All visitors share the same position, route history, journal, and settings. Defaults are **90 seconds per 100 m**, **120 minutes walking**, then a **30-minute rest**; the dashboard uses those fixed values and no longer exposes settings controls. The ASCII dashboard shows current position, all routes, distance/time statistics, the journal, and an About section.
 
-Rest-stop journal entries use nearby OpenStreetMap labels and route instructions. They are map-derived notes, not camera observations or proof that a person would see a particular feature. OSRM/Overpass are public best-effort services; a free host without scheduled tasks generates a new daily leg only when first visited that day.
+Rest-stop journal entries use nearby OpenStreetMap labels and route instructions. They are map-derived notes, not camera observations or proof that a person would see a particular feature. OSRM/Overpass are public best-effort services; a free host without scheduled tasks generates the day's first leg only when first visited that day; later legs chain automatically as each route finishes.
 
 For local WSGI, use `daily_app.application`; it stores state in `data/daily_walk.json`. Vercel uses `wsgi.app` and a private Vercel Blob so shared route history survives serverless invocations; see **Deploy on Vercel** below.
 
