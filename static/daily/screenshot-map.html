@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TheWalk · Complete map screenshot</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <style>
+    html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#dbe4e9; }
+    #map { width:100%; height:100vh; height:100dvh; }
+  </style>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+</head>
+<body>
+  <div id="map"></div>
+  <script>
+    (() => {
+      const params = new URLSearchParams(location.search);
+      const scope = params.get('scope') === 'current' ? 'current' : 'all';
+      const map = L.map('map', { zoomControl: true, attributionControl: true });
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+      }).addTo(map);
+
+      fetch('/api/state', { cache: 'no-store' })
+        .then((response) => response.json())
+        .then((data) => {
+          const current = data.current_leg;
+          const history = Array.isArray(data.route_history) ? data.route_history : [];
+          const legs = scope === 'current'
+            ? (current ? [current] : [])
+            : [...history, ...(current ? [current] : [])];
+          if (!legs.length) throw new Error('No route is loaded in TheWalk.');
+
+          const drawn = [];
+          legs.forEach((leg, index) => {
+            const points = (leg.route?.geometry || []).map(([lon, lat]) => [lat, lon]);
+            if (points.length < 2) return;
+            const isCurrent = leg === current;
+            const layer = L.polyline(points, {
+              color: isCurrent ? '#20bde9' : '#7f95a3',
+              weight: isCurrent ? 6 : 3,
+              opacity: isCurrent ? 0.95 : 0.45,
+              lineCap: 'round',
+              lineJoin: 'round'
+            }).addTo(map);
+            drawn.push(layer);
+            const start = points[0];
+            const end = points[points.length - 1];
+            L.circleMarker(start, { radius: 6, color: '#0b5734', weight: 2, fillColor: '#6fdfa6', fillOpacity: 1 }).addTo(map);
+            L.circleMarker(end, { radius: 7, color: '#75430d', weight: 2, fillColor: '#ffb65c', fillOpacity: 1 }).addTo(map);
+          });
+
+          const status = data.status || {};
+          if (status.current_position && status.current_position.length === 2) {
+            L.circleMarker([status.current_position[1], status.current_position[0]], {
+              radius: 8, color: '#fff', weight: 2, fillColor: '#1878d2', fillOpacity: 1
+            }).addTo(map);
+          }
+
+          const points = drawn.flatMap((layer) => layer.getLatLngs ? layer.getLatLngs().flat() : []);
+          const allPoints = points.length ? points : (current?.route?.geometry || []).map(([lon, lat]) => [lat, lon]);
+          if (allPoints.length) map.fitBounds(L.polyline(allPoints).getBounds(), { padding: [24, 24], maxZoom: 15 });
+          window.__mapReady = true;
+        })
+        .catch((error) => {
+          document.body.textContent = `Map unavailable: ${error.message}`;
+          window.__mapReady = false;
+        });
+    })();
+  </script>
+</body>
+</html>
