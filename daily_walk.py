@@ -5,10 +5,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import RLock
 from zoneinfo import ZoneInfo
+import hashlib
 import json
 import math
 import random
 import time
+import urllib.request
 
 import random_route
 import thewalk_core
@@ -31,6 +33,8 @@ DEFAULT_SETTINGS = {
     "max_snap_distance_m": 150.0,
 }
 USER_AGENT = "TheWalkTextDaily/1.0 (virtual walking simulation; OpenStreetMap attribution)"
+REST_MAP_SUBDIR = "daily/rest-maps"
+REST_MAP_ATTRIBUTION = "Basemap \u00a9 Esri World Street Map · Data \u00a9 OpenStreetMap contributors"
 OVERPASS_ENDPOINTS = (
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
@@ -328,19 +332,81 @@ def fetch_nearby_features(point, timeout=18, *, endpoints=None, opener=None):
 
 
 def describe_rest_stop(features, route_name="", stop_number=1):
-    """Write a restrained, explicitly map-derived note from OSM features."""
-    if features:
-        rendered = "; ".join(
-            f"{item['name']} ({item.get('category', 'mapped place')}, {int(round(float(item.get('distance_m') or 0)))} m away)"
-            for item in features[:5]
-        )
-        lead = f"Rest stop {stop_number}. "
-        if route_name:
-            lead += f"The route step is on {route_name}. "
-        return lead + f"OpenStreetMap lists nearby features: {rendered}. This is map-derived information, not a camera observation."
+    """Describe a rest stop and the street-map image that accompanies it."""
+    lead = f"Rest stop {stop_number}"
     if route_name:
-        return f"Rest stop {stop_number} on {route_name}. No nearby named features were returned by the map lookup; this is not a direct visual observation."
-    return f"Rest stop {stop_number}. No nearby named features were returned by the map lookup; this is not a direct visual observation."
+        lead += f" on {route_name}"
+    lead += "."
+    named = [item for item in (features or []) if item.get("name")]
+    if named:
+        def rank(item):
+            category = str(item.get("category") or "").lower()
+            if any(key in category for key in ("place", "tourism", "park", "plaza", "square", "museum", "attraction")):
+                return 0
+            if "amenity" in category or "shop" in category:
+                return 1
+            return 2
+
+        chosen = sorted(named, key=rank)[:3]
+        parts = []
+        for item in chosen:
+            label = item["name"]
+            category = item.get("category")
+            if category and category != item["name"]:
+                label += f" ({category})"
+            distance = item.get("distance_m")
+            if distance is not None:
+                label += f", {float(distance):.0f} m"
+            parts.append(label)
+        lead += " Nearby on the map: " + "; ".join(parts) + "."
+    else:
+        lead += " No nearby named places were returned."
+    lead += (
+        " The attached image is a street-map view centered on the stop "
+        f"({REST_MAP_ATTRIBUTION}); this is map-derived information, not a camera observation."
+    )
+    return lead
+
+
+def rest_map_image_url(lat, lon, *, cache_dir=None, timeout=15):
+    """Build a free street-map image for a point and return its served URL.
+
+    Uses the Esri World Street Map export endpoint (no API key) and caches the
+    PNG in the dashboard's static folder so repeated stops do not re-fetch.
+    """
+    try:
+        lat = float(lat)
+        lon = float(lon)
+    except (TypeError, ValueError):
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    cache_dir = Path(cache_dir or (Path(__file__).resolve().parent / "static" / REST_MAP_SUBDIR))
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return None
+    digest = hashlib.sha1(f"{lat:.6f},{lon:.6f}".encode("utf-8")).hexdigest()[:20]
+    path = cache_dir / f"{digest}.png"
+    if path.exists() and path.stat().st_size > 1000:
+        return f"/static/{REST_MAP_SUBDIR}/{digest}.png"
+    delta_lat = 0.0009
+    delta_lon = delta_lat / max(0.01, math.cos(math.radians(lat)))
+    bbox = f"{lon - delta_lon:.6f},{lat - delta_lat:.6f},{lon + delta_lon:.6f},{lat + delta_lat:.6f}"
+    url = ("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/export"
+           f"?bbox={bbox}&bboxSR=4326&imageSR=4326&size=640,640&format=png&f=image")
+    try:
+        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "image/png"})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            data = response.read()
+        if data[:8] != b"\x89PNG\r\n\x1a\n" or len(data) < 1000:
+            return None
+        temporary = path.with_suffix(".tmp")
+        temporary.write_bytes(data)
+        temporary.replace(path)
+        return f"/static/{REST_MAP_SUBDIR}/{digest}.png"
+    except Exception:
+        return None
 
 
 def generate_daily_route(origin, settings):
@@ -437,13 +503,14 @@ class VercelBlobStateStore:
 class DailyWalkState:
     """Persist one shared public walker and its route/journal history."""
 
-    def __init__(self, data_path=None, *, route_generator=None, feature_loader=None, clock=None, state_store=None):
+    def __init__(self, data_path=None, *, route_generator=None, feature_loader=None, clock=None, state_store=None, map_image_loader=None):
         self.data_path = Path(data_path or (Path(__file__).resolve().parent / "data" / "daily_walk.json"))
         self.state_store = state_store
         if self.state_store is None:
             self.data_path.parent.mkdir(parents=True, exist_ok=True)
         self.route_generator = route_generator or generate_daily_route
         self.feature_loader = feature_loader or fetch_nearby_features
+        self.map_image_loader = map_image_loader
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.lock = RLock()
         self.data = {
@@ -513,13 +580,16 @@ class DailyWalkState:
     def _local_date(self, now):
         return _as_aware(now).astimezone(TIMEZONE).date().isoformat()
 
-    def _make_journal_entry(self, leg, stop_index, position, event_time):
+    def _make_journal_entry(self, leg, stop_index, position, event_time, features_override=None):
         features = []
         feature_error = None
-        try:
-            features = self.feature_loader(position) or []
-        except Exception as exc:
-            feature_error = str(exc)
+        if features_override is not None:
+            features = deepcopy(features_override)
+        else:
+            try:
+                features = self.feature_loader(position) or []
+            except Exception as exc:
+                feature_error = str(exc)
         route_steps = (leg.get("route") or {}).get("steps") or []
         walked_m = stop_index * leg["settings"]["walk_block_minutes"] * 60.0 / leg["settings"]["pace_seconds_per_100m"] * 100.0
         current_name = ""
@@ -527,18 +597,23 @@ class DailyWalkState:
             if walked_m < float(step.get("end_m") or 0.0):
                 current_name = str(step.get("name") or "")
                 break
-        if not features and feature_error:
-            text = f"Rest stop {stop_index}. Nearby OpenStreetMap lookup failed; only the routed position is known. No direct visual observation is available."
+        if feature_error and not features:
+            text = f"Rest stop {stop_index}" + (f" on {current_name}." if current_name else ".") + f" Nearby map lookup failed ({feature_error}); the street-map image is still shown. This is not a direct visual observation."
         else:
             text = describe_rest_stop(features, current_name, stop_index)
+        image_url = None
+        if self.map_image_loader is not None and position:
+            image_url = self.map_image_loader(float(position[1]), float(position[0]))
         return {
             "date": leg["date"],
             "stop_number": stop_index,
             "timestamp": event_time.isoformat(),
             "position": [round(float(position[0]), 6), round(float(position[1]), 6)],
             "features": features[:6],
-            "source": "OpenStreetMap nearby-feature lookup",
+            "source": "OpenStreetMap nearby-feature lookup + Esri street-map image",
             "text": text,
+            "image": image_url,
+            "image_attribution": REST_MAP_ATTRIBUTION if image_url else None,
         }
 
     def _ensure_journal_entries(self, leg, now, status):
@@ -619,10 +694,36 @@ class DailyWalkState:
         self.data["last_generation_attempt_at"] = _as_aware(now).isoformat()
         return True
 
+    def _migrate_journal_images(self, leg):
+        """Add a street-map image and prose to older journal entries that lack them."""
+        if self.map_image_loader is None:
+            return False
+        entries = leg.get("journal") or []
+        changed = False
+        for index, entry in enumerate(entries):
+            if entry.get("image"):
+                continue
+            try:
+                position = entry.get("position")
+                event_time = _as_aware(entry.get("timestamp")) if entry.get("timestamp") else _as_aware(leg.get("started_at"))
+                rebuilt = self._make_journal_entry(
+                    leg, int(entry.get("stop_number", 1)), position, event_time,
+                    features_override=entry.get("features"),
+                )
+            except Exception:
+                continue
+            if rebuilt:
+                entries[index] = rebuilt
+                changed = True
+        return changed
+
     def _refresh(self, now):
         now = _as_aware(now)
         today = self._local_date(now)
         changed = False
+        for leg in [self.data.get("current_leg")] + list(self.data.get("route_history") or []):
+            if leg and self._migrate_journal_images(leg):
+                changed = True
         # Chain finished legs into a new destination so the ride continues
         # through the day with its scheduled rest pauses.
         for _ in range(8):

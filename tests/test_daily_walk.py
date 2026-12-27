@@ -173,6 +173,7 @@ class DailyWalkTests(unittest.TestCase):
             state = daily_walk.DailyWalkState(
                 Path(folder) / "state.json", route_generator=make_generated_leg,
                 feature_loader=feature_loader, clock=lambda: now[0],
+                map_image_loader=lambda lat, lon: "/static/daily/rest-maps/test.png",
             )
             state.snapshot()
             now[0] += timedelta(hours=2)
@@ -183,8 +184,11 @@ class DailyWalkTests(unittest.TestCase):
         self.assertEqual(len(first["journal"]), 1)
         self.assertEqual(len(second["journal"]), 1)
         self.assertIn("Plaza de la República", first["journal"][0]["text"])
+        self.assertIn("Nearby on the map", first["journal"][0]["text"])
+        self.assertIn("street-map view", first["journal"][0]["text"])
+        self.assertEqual(first["journal"][0]["image"], "/static/daily/rest-maps/test.png")
         self.assertEqual(len(loaded), 1)
-        self.assertEqual(first["journal"][0]["source"], "OpenStreetMap nearby-feature lookup")
+        self.assertEqual(first["journal"][0]["source"], "OpenStreetMap nearby-feature lookup + Esri street-map image")
 
     def test_nearby_lookup_falls_back_when_primary_overpass_is_unavailable(self):
         calls = []

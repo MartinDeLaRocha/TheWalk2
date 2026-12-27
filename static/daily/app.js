@@ -52,9 +52,18 @@ function renderJournal(entries) {
     const meta = document.createElement("div");
     meta.className = "meta";
     meta.textContent = `${entry.date} · stop ${entry.stop_number} · ${localTime(entry.timestamp)} · ${entry.source}`;
+    block.append(meta);
+    if (entry.image) {
+      const image = document.createElement("img");
+      image.className = "journal-map";
+      image.src = entry.image;
+      image.alt = `Street map at rest stop ${entry.stop_number}`;
+      image.loading = "lazy";
+      block.append(image);
+    }
     const text = document.createElement("p");
     text.textContent = entry.text;
-    block.append(meta, text);
+    block.append(text);
     target.append(block);
   });
 }

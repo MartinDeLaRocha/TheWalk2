@@ -26,6 +26,7 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 .entry { border-left:2px solid var(--bright); padding:8px 12px; background:#09170f; }
 .entry .meta { color:var(--muted); font-size:11px; margin-bottom:5px; }
 .entry p { margin:0; }
+.journal-map { display:block; width:100%; height:auto; margin:8px 0 4px; border:1px solid #1d3323; background:#09170f; }
 .empty { color:var(--muted); margin:0; }
 .about { color:var(--muted); }
 .about summary { cursor:pointer; color:var(--bright); }

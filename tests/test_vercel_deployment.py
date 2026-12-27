@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 
 import daily_app
+import daily_walk
+import wsgi
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,6 +57,26 @@ class VercelDeploymentTests(unittest.TestCase):
                 os.environ.pop("THEWALK_STORAGE", None)
             else:
                 os.environ["THEWALK_STORAGE"] = previous
+
+    def test_wsgi_file_storage_wires_the_free_image_loader(self):
+        previous_vercel = os.environ.get("VERCEL")
+        previous_storage = os.environ.get("THEWALK_STORAGE")
+        os.environ.pop("VERCEL", None)
+        os.environ["THEWALK_STORAGE"] = "file"
+        try:
+            module = importlib.reload(wsgi)
+            self.assertIsNotNone(module.state_service.map_image_loader)
+            self.assertIs(module.state_service.map_image_loader, daily_walk.rest_map_image_url)
+        finally:
+            if previous_vercel is None:
+                os.environ.pop("VERCEL", None)
+            else:
+                os.environ["VERCEL"] = previous_vercel
+            if previous_storage is None:
+                os.environ.pop("THEWALK_STORAGE", None)
+            else:
+                os.environ["THEWALK_STORAGE"] = previous_storage
+            importlib.reload(wsgi)
 
 
 if __name__ == "__main__":
