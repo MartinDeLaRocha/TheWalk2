@@ -160,7 +160,7 @@ class DailyWalkTests(unittest.TestCase):
         self.assertNotEqual(second["current_leg"]["destination"]["label"], "Checkpoint 1")
         self.assertAlmostEqual(second["current_leg"]["origin"]["lon"], first["current_leg"]["destination"]["lon"], places=6)
 
-    def test_rest_journal_uses_nearby_mapped_features_and_does_not_duplicate(self):
+    def test_rest_journal_uses_a_street_map_and_does_not_list_nearby_places(self):
         now = [datetime(2026, 12, 18, 9, 0, tzinfo=ZONE)]
         loaded = []
         features = [{"name": "Plaza de la República", "category": "plaza", "distance_m": 60}]
@@ -183,12 +183,15 @@ class DailyWalkTests(unittest.TestCase):
         self.assertTrue(first["status"]["resting_now"])
         self.assertEqual(len(first["journal"]), 1)
         self.assertEqual(len(second["journal"]), 1)
-        self.assertIn("Plaza de la República", first["journal"][0]["text"])
-        self.assertIn("Nearby on the map", first["journal"][0]["text"])
-        self.assertIn("street-map view", first["journal"][0]["text"])
+        text = first["journal"][0]["text"]
+        self.assertNotIn("Plaza de la República", text)
+        self.assertNotIn("Nearby on the map", text)
+        self.assertIn("map, not a photograph", text)
+        self.assertIn("street-map view", text)
         self.assertEqual(first["journal"][0]["image"], "/static/daily/rest-maps/test.png")
-        self.assertEqual(len(loaded), 1)
-        self.assertEqual(first["journal"][0]["source"], "OpenStreetMap nearby-feature lookup + Esri street-map image")
+        self.assertEqual(first["journal"][0]["features"], [])
+        self.assertEqual(len(loaded), 0)
+        self.assertEqual(first["journal"][0]["source"], "Esri street-map image")
 
     def test_nearby_lookup_falls_back_when_primary_overpass_is_unavailable(self):
         calls = []

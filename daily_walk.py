@@ -331,40 +331,26 @@ def fetch_nearby_features(point, timeout=18, *, endpoints=None, opener=None):
     return features[:6]
 
 
-def describe_rest_stop(features, route_name="", stop_number=1):
-    """Describe a rest stop and the street-map image that accompanies it."""
+def describe_rest_stop(features, route_name="", stop_number=1, scene_description=None):
+    """Describe a rest stop and the street-map image that accompanies it.
+
+    Nearby mapped features are intentionally not described in the journal; the
+    entry describes the street-map image and what a scene description would require.
+    """
     lead = f"Rest stop {stop_number}"
     if route_name:
         lead += f" on {route_name}"
     lead += "."
-    named = [item for item in (features or []) if item.get("name")]
-    if named:
-        def rank(item):
-            category = str(item.get("category") or "").lower()
-            if any(key in category for key in ("place", "tourism", "park", "plaza", "square", "museum", "attraction")):
-                return 0
-            if "amenity" in category or "shop" in category:
-                return 1
-            return 2
-
-        chosen = sorted(named, key=rank)[:3]
-        parts = []
-        for item in chosen:
-            label = item["name"]
-            category = item.get("category")
-            if category and category != item["name"]:
-                label += f" ({category})"
-            distance = item.get("distance_m")
-            if distance is not None:
-                label += f", {float(distance):.0f} m"
-            parts.append(label)
-        lead += " Nearby on the map: " + "; ".join(parts) + "."
+    if scene_description:
+        lead += " " + scene_description.strip()
     else:
-        lead += " No nearby named places were returned."
-    lead += (
-        " The attached image is a street-map view centered on the stop "
-        f"({REST_MAP_ATTRIBUTION}); this is map-derived information, not a camera observation."
-    )
+        lead += (
+            " The journal includes a street-map view centered on the stop "
+            f"({REST_MAP_ATTRIBUTION}). This is a map, not a photograph: it shows "
+            "the street layout and mapped places, but not buildings, cars, shops, "
+            "or people at street level. A scene description of those details "
+            "requires street-level imagery plus a vision model."
+        )
     return lead
 
 
@@ -581,15 +567,9 @@ class DailyWalkState:
         return _as_aware(now).astimezone(TIMEZONE).date().isoformat()
 
     def _make_journal_entry(self, leg, stop_index, position, event_time, features_override=None):
-        features = []
-        feature_error = None
-        if features_override is not None:
-            features = deepcopy(features_override)
-        else:
-            try:
-                features = self.feature_loader(position) or []
-            except Exception as exc:
-                feature_error = str(exc)
+        # The journal intentionally does not describe nearby POIs; it records the
+        # street-map image and a map-derived note about what that image can show.
+        features = deepcopy(features_override) if features_override is not None else []
         route_steps = (leg.get("route") or {}).get("steps") or []
         walked_m = stop_index * leg["settings"]["walk_block_minutes"] * 60.0 / leg["settings"]["pace_seconds_per_100m"] * 100.0
         current_name = ""
@@ -597,10 +577,7 @@ class DailyWalkState:
             if walked_m < float(step.get("end_m") or 0.0):
                 current_name = str(step.get("name") or "")
                 break
-        if feature_error and not features:
-            text = f"Rest stop {stop_index}" + (f" on {current_name}." if current_name else ".") + f" Nearby map lookup failed ({feature_error}); the street-map image is still shown. This is not a direct visual observation."
-        else:
-            text = describe_rest_stop(features, current_name, stop_index)
+        text = describe_rest_stop(features, current_name, stop_index)
         image_url = None
         if self.map_image_loader is not None and position:
             image_url = self.map_image_loader(float(position[1]), float(position[0]))
@@ -610,7 +587,7 @@ class DailyWalkState:
             "timestamp": event_time.isoformat(),
             "position": [round(float(position[0]), 6), round(float(position[1]), 6)],
             "features": features[:6],
-            "source": "OpenStreetMap nearby-feature lookup + Esri street-map image",
+            "source": "Esri street-map image",
             "text": text,
             "image": image_url,
             "image_attribution": REST_MAP_ATTRIBUTION if image_url else None,
