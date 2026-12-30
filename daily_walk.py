@@ -31,6 +31,8 @@ DEFAULT_SETTINGS = {
     "waypoint_min_distance_m": 7_000.0,
     "waypoint_max_distance_m": 10_000.0,
     "max_snap_distance_m": 150.0,
+    "nightly_rest_start_hour": 22,
+    "nightly_rest_end_hour": 8,
 }
 USER_AGENT = "TheWalkTextDaily/1.0 (virtual walking simulation; OpenStreetMap attribution)"
 REST_MAP_SUBDIR = "daily/rest-maps"
@@ -60,6 +62,8 @@ def validate_settings(values):
         min_distance = float(merged["waypoint_min_distance_m"])
         max_distance = float(merged["waypoint_max_distance_m"])
         snap_limit = float(merged["max_snap_distance_m"])
+        night_start = int(merged["nightly_rest_start_hour"])
+        night_end = int(merged["nightly_rest_end_hour"])
     except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError("pace, interval, and distance settings must be numbers") from exc
     if not math.isfinite(pace) or not 1 <= pace <= 3600:
@@ -73,6 +77,8 @@ def validate_settings(values):
         raise ValueError("destination distance range must be between 2 and 30 km")
     if not math.isfinite(snap_limit) or not 0 <= snap_limit <= 500:
         raise ValueError("maximum network snap must be between 0 and 500 m")
+    if not 0 <= night_start <= 23 or not 0 <= night_end <= 23:
+        raise ValueError("nightly rest hours must be between 0 and 23")
     return {
         "pace_seconds_per_100m": pace,
         "walk_block_minutes": walk_minutes,
@@ -81,6 +87,8 @@ def validate_settings(values):
         "waypoint_min_distance_m": min_distance,
         "waypoint_max_distance_m": max_distance,
         "max_snap_distance_m": snap_limit,
+        "nightly_rest_start_hour": night_start,
+        "nightly_rest_end_hour": night_end,
     }
 
 
@@ -122,6 +130,31 @@ def _active_seconds_at_elapsed(elapsed_seconds, walk_block_seconds, rest_delay_s
     return active, rest, resting, rest_count
 
 
+def _night_rest_seconds(started_at, now, settings):
+    """Seconds spent inside the nightly rest window (10 pm-8 am style)."""
+    start_h = int(settings.get("nightly_rest_start_hour", 22))
+    end_h = int(settings.get("nightly_rest_end_hour", 8))
+    if start_h == end_h:
+        return 0.0
+    t0 = started_at.astimezone(TIMEZONE)
+    t1 = now.astimezone(TIMEZONE)
+    total = 0.0
+    day = t0.replace(hour=0, minute=0, second=0, microsecond=0)
+    while day < t1:
+        seg = day.replace(hour=start_h)
+        lo = max(seg, t0)
+        hi = min(day + timedelta(days=1), t1)
+        if hi > lo:
+            total += (hi - lo).total_seconds()
+        if end_h > 0:
+            lo2 = max(day, t0)
+            hi2 = min(day.replace(hour=end_h), t1)
+            if hi2 > lo2:
+                total += (hi2 - lo2).total_seconds()
+        day += timedelta(days=1)
+    return total
+
+
 def route_status(route, settings, started_at, now):
     """Calculate distance, position, ETA, and timed rest state for one leg."""
     settings = validate_settings(settings)
@@ -133,8 +166,10 @@ def route_status(route, settings, started_at, now):
     rest_delay = settings["rest_delay_minutes"] * 60.0
     finish_elapsed = _finish_elapsed_seconds(active_required, walk_block, rest_delay)
     raw_elapsed = max(0.0, (now.astimezone(timezone.utc) - started_at.astimezone(timezone.utc)).total_seconds())
-    elapsed = min(raw_elapsed, finish_elapsed)
+    night_rest = _night_rest_seconds(started_at, now, settings)
+    elapsed = min(max(0.0, raw_elapsed - night_rest), finish_elapsed)
     active, rest, resting, rest_count = _active_seconds_at_elapsed(elapsed, walk_block, rest_delay)
+    rest = rest + night_rest
     active = min(active, active_required)
     if active >= active_required:
         rest = max(0.0, elapsed - active_required)
@@ -152,6 +187,13 @@ def route_status(route, settings, started_at, now):
         current_step_index = len(steps) - 1
     eta = started_at + timedelta(seconds=finish_elapsed)
     completed = raw_elapsed >= finish_elapsed
+    local_hour = now.astimezone(TIMEZONE).hour
+    night_start = int(settings["nightly_rest_start_hour"])
+    night_end = int(settings["nightly_rest_end_hour"])
+    in_night = (night_start <= night_end and night_start <= local_hour < night_end) or \
+               (night_start > night_end and (local_hour >= night_start or local_hour < night_end))
+    if in_night and not completed:
+        resting = True
     remaining = max(0.0, total_distance - walked)
     next_rest_distance = None
     if rest_delay > 0 and walk_block > 0 and not completed:
