@@ -756,7 +756,10 @@ class DailyWalkState:
 
     def _public_leg(self, leg, historical=False):
         route = leg.get("route") or {}
-        route_view = {"distance_m": float(route.get("distance_m") or 0.0)}
+        route_view = {
+            "distance_m": float(route.get("distance_m") or 0.0),
+            "geometry": [[float(point[0]), float(point[1])] for point in (route.get("geometry") or [])],
+        }
         if not historical:
             route_view["steps"] = [
                 {
@@ -800,10 +803,11 @@ class DailyWalkState:
                 "elapsed_seconds": sum(float(item.get("elapsed_seconds") or 0.0) for item in self.data.get("route_history") or []) + (status["elapsed_seconds"] if status else 0.0),
             }
             journal = []
-            for item in self.data.get("route_history") or []:
-                journal.extend(item.get("journal") or [])
-            if leg:
-                journal.extend(leg.get("journal") or [])
+            for item in [self.data.get("route_history") or [], [leg] if leg else []]:
+                for leg_item in item:
+                    for entry in (leg_item.get("journal") or []):
+                        if entry.get("source") == "Google Street View":
+                            journal.append(entry)
             return {
                 "origin": deepcopy(DEFAULT_ORIGIN),
                 "settings": deepcopy(self.data["settings"]),
