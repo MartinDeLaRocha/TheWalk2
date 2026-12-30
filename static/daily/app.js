@@ -78,7 +78,8 @@ function renderHistory(state) {
   if (current) {
     lines.push(`TODAY ${current.date}  ${distance(current.route.distance_m)} planned  bearing ${Number(current.bearing_degrees).toFixed(1)}°  → ${current.destination.label}`);
   }
-  byId("route-history").textContent = lines.length ? lines.join("\n") : "No route history yet.";
+  const routeHistoryEl = byId("route-history");
+  if (routeHistoryEl) routeHistoryEl.textContent = lines.length ? lines.join("\n") : "No route history yet.";
 }
 
 function renderState(state) {
