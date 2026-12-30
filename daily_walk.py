@@ -488,7 +488,7 @@ class VercelBlobStateStore:
 
 def street_view_url(lon, lat):
     """Build a Google Maps Street View URL from a rest-stop coordinate."""
-    return f"https://www.google.com/maps/@{lat},{lon},3a,75y,90t"
+    return f"https://www.google.com/maps/@{lat},{lon},3a,75y,90t/data=!3m6!1e1!3m4!1s0x0:0x0!2e0!7i16384!8i8192"
 
 
 class DailyWalkState:
@@ -813,7 +813,7 @@ class DailyWalkState:
                 for leg_item in item:
                     for entry in (leg_item.get("journal") or []):
                         pos = entry.get("position")
-                        if pos and not entry.get("street_view_url"):
+                        if pos:
                             entry["street_view_url"] = street_view_url(float(pos[1]), float(pos[0]))
                         text = entry.get("text") or ""
                         if "This is a map, not a photograph" in text:
