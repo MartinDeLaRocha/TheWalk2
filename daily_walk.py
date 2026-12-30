@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
+import os
 from pathlib import Path
 from threading import RLock
 from zoneinfo import ZoneInfo
@@ -580,6 +581,73 @@ def street_view_url(lat, lon, pano=None):
     return f"https://www.google.com/maps/@?api=1&map_action=pano&viewpoint={lat},{lon}"
 
 
+def _secret(name):
+    for path in [Path("/home/thewalk2") / name, Path(__file__).resolve().parent / name]:
+        try:
+            value = path.read_text(encoding="utf-8").strip()
+            if value:
+                return value
+        except Exception:
+            pass
+    return os.environ.get(name.upper().replace("-", "_"), "").strip()
+
+
+def fetch_street_view_image(lat, lon, cache_dir=None):
+    key = _secret("google_api_key.txt")
+    if not key:
+        return None
+    cache_dir = Path(cache_dir or (Path(__file__).resolve().parent / "static" / REST_MAP_SUBDIR))
+    digest = hashlib.sha1(f"{lat:.6f},{lon:.6f}".encode("utf-8")).hexdigest()[:12]
+    target = cache_dir / f"streetview-{digest}.jpg"
+    if target.exists():
+        return f"/static/{REST_MAP_SUBDIR}/{target.name}"
+    url = f"https://maps.googleapis.com/maps/api/streetview?size=900x600&location={lat},{lon}&heading=0&pitch=0&fov=90&key={key}"
+    try:
+        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "image/jpeg"})
+        with urllib.request.urlopen(request, timeout=25) as resp:
+            data = resp.read()
+        if resp.headers.get("Content-Type", "").startswith("image/") and len(data) > 8000:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            return f"/static/{REST_MAP_SUBDIR}/{target.name}"
+    except Exception:
+        return None
+    return None
+
+
+def describe_rest_stop_with_amd(image_path, route_name="", stop_number=1):
+    key = _secret("amd_api_key.txt")
+    if not key or not Path(image_path).exists():
+        return None
+    import base64
+    image_b64 = base64.b64encode(Path(image_path).read_bytes()).decode("utf-8")
+    prompt = (
+        "You are writing a journal entry from the perspective of a person walking through this location. "
+        "Write exactly one paragraph in first person about what you see, hear, and experience as you walk there. "
+        "Do not mention Street View, maps, that this is an image, a camera, or a viewpoint. "
+        "Do not describe the image itself; describe the walk and the surroundings. Do not use bullet points or headings."
+    )
+    payload = {
+        "model": "Muse-Glimmer-1.5-30B",
+        "messages": [{"role": "user", "content": [
+            {"type": "text", "text": prompt},
+            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_b64}"}},
+        ]}],
+    }
+    try:
+        request = urllib.request.Request(
+            "https://api.tokenlab.amd.com/v1/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=120) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        return body["choices"][0]["message"]["content"].strip()
+    except Exception:
+        return None
+
+
 class DailyWalkState:
     """Persist one shared public walker and its route/journal history."""
 
@@ -673,7 +741,19 @@ class DailyWalkState:
                 break
         text = describe_rest_stop(features, current_name, stop_index)
         image_url = None
-        if self.map_image_loader is not None and position:
+        image_source = "Esri street-map image"
+        image_attribution = REST_MAP_ATTRIBUTION
+        street_view_image = fetch_street_view_image(float(position[1]), float(position[0])) if position else None
+        if street_view_image:
+            image_url = street_view_image
+            image_source = "Google Street View"
+            image_attribution = "Google Street View · © Google"
+            absolute = Path(__file__).resolve().parent / "static" / street_view_image.lstrip("/static/")
+            description = describe_rest_stop_with_amd(absolute, current_name, stop_index)
+            if description:
+                prefix = f"Rest stop {stop_index} on {current_name}. " if current_name else f"Rest stop {stop_index}. "
+                text = prefix + description
+        elif self.map_image_loader is not None and position:
             image_url = self.map_image_loader(float(position[1]), float(position[0]))
         return {
             "date": leg["date"],
@@ -681,14 +761,14 @@ class DailyWalkState:
             "timestamp": event_time.isoformat(),
             "position": [round(float(position[0]), 6), round(float(position[1]), 6)],
             "features": features[:6],
-            "source": "Esri street-map image",
+            "source": image_source,
             "text": text,
             "image": image_url,
             "street_view_url": street_view_url(
                 float(position[1]), float(position[0]),
                 STREET_VIEW_PANOIDS.get(f"{position[0]:.6f},{position[1]:.6f}"),
             ) if position else None,
-            "image_attribution": REST_MAP_ATTRIBUTION if image_url else None,
+            "image_attribution": image_attribution,
         }
 
     def _ensure_journal_entries(self, leg, now, status):
