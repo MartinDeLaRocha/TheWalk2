@@ -492,23 +492,8 @@ STREET_VIEW_PANOIDS = {
 
 
 def street_view_url(lon, lat, pano=None):
-    """Build a Google Maps Street View URL from a rest-stop coordinate.
-
-    With a known panorama ID the link embeds the panorama + thumbnail so the
-    picture renders in Google Maps; without one it falls back to the nearest
-    panorama request (picture may not render until a panorama ID is known).
-    """
-    if pano:
-        thumb = (
-            "https%3A%2F%2Fstreetviewpixels-pa.clients6.google.com%2Fv1%2Fthumbnail%3F"
-            "cb_client%3Dmaps_sv.tactile%26w%3D900%26h%3D600%26pitch%3D0%26panoid%3D"
-            + pano + "%26yaw%3D0"
-        )
-        return (
-            f"https://www.google.com/maps/@{lat},{lon},17a,75y,90t/data="
-            f"!3m7!1e1!3m5!1s{pano}!2e0!6s{thumb}!7i16384!8i8192"
-        )
-    return f"https://www.google.com/maps/@{lat},{lon},3a,75y,90t/data=!3m6!1e1!3m4!1s0x0:0x0!2e0!7i16384!8i8192"
+    """Google Maps Street View link built from coordinates (renders the panorama)."""
+    return f"https://www.google.com/maps/@?api=1&map_action=pano&viewpoint={lat},{lon}"
 
 
 class DailyWalkState:
