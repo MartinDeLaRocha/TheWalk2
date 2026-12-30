@@ -64,6 +64,14 @@ function renderJournal(entries) {
     const text = document.createElement("p");
     text.textContent = entry.text;
     block.append(text);
+    if (entry.street_view_url) {
+      const link = document.createElement("a");
+      link.href = entry.street_view_url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = "Open Street View";
+      block.append(link);
+    }
     target.append(block);
   });
 }

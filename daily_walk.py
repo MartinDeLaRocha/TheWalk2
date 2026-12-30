@@ -486,6 +486,11 @@ class VercelBlobStateStore:
             self._cached_at = self.clock()
 
 
+def street_view_url(lon, lat):
+    """Build a Google Maps Street View URL from a rest-stop coordinate."""
+    return f"https://www.google.com/maps/@{lat},{lon},3a,75y,90t"
+
+
 class DailyWalkState:
     """Persist one shared public walker and its route/journal history."""
 
@@ -590,6 +595,7 @@ class DailyWalkState:
             "source": "Esri street-map image",
             "text": text,
             "image": image_url,
+            "street_view_url": street_view_url(float(position[1]), float(position[0])) if position else None,
             "image_attribution": REST_MAP_ATTRIBUTION if image_url else None,
         }
 
@@ -806,8 +812,13 @@ class DailyWalkState:
             for item in [self.data.get("route_history") or [], [leg] if leg else []]:
                 for leg_item in item:
                     for entry in (leg_item.get("journal") or []):
-                        if entry.get("source") == "Google Street View":
-                            journal.append(entry)
+                        pos = entry.get("position")
+                        if pos and not entry.get("street_view_url"):
+                            entry["street_view_url"] = street_view_url(float(pos[1]), float(pos[0]))
+                        text = entry.get("text") or ""
+                        if "This is a map, not a photograph" in text:
+                            entry["text"] = text.split(" The journal includes")[0]
+                        journal.append(entry)
             return {
                 "origin": deepcopy(DEFAULT_ORIGIN),
                 "settings": deepcopy(self.data["settings"]),
