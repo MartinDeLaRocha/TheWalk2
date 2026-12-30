@@ -27,12 +27,6 @@
       <button id="retry-route" type="button" hidden>Retry today’s route</button>
     </section>
 
-    <section class="panel" aria-labelledby="map-title">
-      <h2 id="map-title">ASCII MAP · ALL ROUTES MADE</h2>
-      <p class="hint">North is up. Route symbols are listed below the map; overlapping paths use +.</p>
-      <pre id="ascii-map" class="ascii-map" aria-label="ASCII map of route history">Waiting for route history…</pre>
-      <pre id="route-history" class="route-history"></pre>
-    </section>
 
 
     <section class="panel" aria-labelledby="map-shots-title">
@@ -51,15 +45,6 @@
         </figure>
       </div>
       <p class="hint" style="margin:12px 0 0"><a href="/static/daily/full-route-map.html">Open the interactive full-route map →</a></p>
-    </section>
-
-    <section class="panel complete-path" aria-labelledby="complete-path-title">
-      <h2 id="complete-path-title">COMPLETE PATH SINCE DAY 0</h2>
-      <p class="hint">Every route made from the first leg through the current leg, with the latest rest stop marked. The map is interactive; open it full-screen for the current turn-by-turn directions.</p>
-      <div class="complete-frame">
-        <iframe src="/static/daily/full-route-map.html?embed=1" title="Complete walking path since day 0" loading="lazy"></iframe>
-      </div>
-      <p class="hint" style="margin:12px 0 0"><a href="/static/daily/full-route-map.html">Open the full-route map with directions →</a></p>
     </section>
 
     <section class="panel" aria-labelledby="stats-title">

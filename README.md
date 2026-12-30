@@ -2,6 +2,8 @@
 
 A text-first, no-hardware edition inspired by [Roni Bandini's TheWalk](https://github.com/ronibandini/TheWalk). It keeps the virtual journey and real pedestrian routing, but replaces the Raspberry Pi/servo installation with browser dashboards.
 
+**Live demo:** <https://thewalk2.pythonanywhere.com/>
+
 ## Shared daily text dashboard
 
 Run the shared Buenos Aires virtual walker with:
@@ -10,9 +12,9 @@ Run the shared Buenos Aires virtual walker with:
 python3 daily_app.py
 ```
 
-Open <http://127.0.0.1:8766>. The first visitor on each Buenos Aires calendar day generates one random-bearing destination, snapped to and verified against a pedestrian route. All visitors share the same position, route history, journal, and settings. Defaults are **90 seconds per 100 m**, **120 minutes walking**, then a **30-minute rest**; settings are configurable and apply to the next daily leg. The ASCII dashboard shows current position, all routes, distance/time statistics, the journal, settings, and an About section.
+Open <http://127.0.0.1:8766>. The first visitor on each Buenos Aires calendar day generates a random-bearing destination, snapped to and verified against a pedestrian route. When that route is finished, the walker archives the leg and starts the next random destination from the arrival point, so the ride continues through the day with the same rest cadence; the next Buenos Aires day starts from the last position. All visitors share the same position, route history, journal, and settings. Defaults are **90 seconds per 100 m**, **120 minutes walking**, then a **30-minute rest**; the dashboard uses those fixed values and no longer exposes settings controls. The dashboard shows current position, all routes, distance/time statistics, the journal, and an About section.
 
-Rest-stop journal entries use nearby OpenStreetMap labels and route instructions. They are map-derived notes, not camera observations or proof that a person would see a particular feature. OSRM/Overpass are public best-effort services; a free host without scheduled tasks generates a new daily leg only when first visited that day.
+Rest-stop journal entries include a Google Street View picture with a first-person description written as if walking the location. OSRM/Overpass are public best-effort services; a free host without scheduled tasks generates the day's first leg only when first visited that day; later legs chain automatically as each route finishes.
 
 For local WSGI, use `daily_app.application`; it stores state in `data/daily_walk.json`. Vercel uses `wsgi.app` and a private Vercel Blob so shared route history survives serverless invocations; see **Deploy on Vercel** below.
 
@@ -101,6 +103,10 @@ Run the standard-library test suite:
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+## Hosting and renewal
+
+The shared dashboard runs on a free PythonAnywhere account at <https://thewalk2.pythonanywhere.com>. That free tier expires **26 January 2027**. Reminder: before that date, extend the account (paid renewal or plan change) or migrate the demo to another host, otherwise the site goes offline. Check the account at <https://www.pythonanywhere.com> and act well before the expiry.
 
 ## License and attribution
 
