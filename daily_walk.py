@@ -486,8 +486,28 @@ class VercelBlobStateStore:
             self._cached_at = self.clock()
 
 
-def street_view_url(lon, lat):
-    """Build a Google Maps Street View URL from a rest-stop coordinate."""
+STREET_VIEW_PANOIDS = {
+    "-58.467498,-34.973388": "MAis0AWCmvEKJTOpKSe_OQ",
+}
+
+
+def street_view_url(lon, lat, pano=None):
+    """Build a Google Maps Street View URL from a rest-stop coordinate.
+
+    With a known panorama ID the link embeds the panorama + thumbnail so the
+    picture renders in Google Maps; without one it falls back to the nearest
+    panorama request (picture may not render until a panorama ID is known).
+    """
+    if pano:
+        thumb = (
+            "https%3A%2F%2Fstreetviewpixels-pa.clients6.google.com%2Fv1%2Fthumbnail%3F"
+            "cb_client%3Dmaps_sv.tactile%26w%3D900%26h%3D600%26pitch%3D0%26panoid%3D"
+            + pano + "%26yaw%3D0"
+        )
+        return (
+            f"https://www.google.com/maps/@{lat},{lon},17a,75y,90t/data="
+            f"!3m7!1e1!3m5!1s{pano}!2e0!6s{thumb}!7i16384!8i8192"
+        )
     return f"https://www.google.com/maps/@{lat},{lon},3a,75y,90t/data=!3m6!1e1!3m4!1s0x0:0x0!2e0!7i16384!8i8192"
 
 
@@ -595,7 +615,10 @@ class DailyWalkState:
             "source": "Esri street-map image",
             "text": text,
             "image": image_url,
-            "street_view_url": street_view_url(float(position[1]), float(position[0])) if position else None,
+            "street_view_url": street_view_url(
+                float(position[1]), float(position[0]),
+                STREET_VIEW_PANOIDS.get(f"{position[0]:.6f},{position[1]:.6f}"),
+            ) if position else None,
             "image_attribution": REST_MAP_ATTRIBUTION if image_url else None,
         }
 
@@ -814,7 +837,10 @@ class DailyWalkState:
                     for entry in (leg_item.get("journal") or []):
                         pos = entry.get("position")
                         if pos:
-                            entry["street_view_url"] = street_view_url(float(pos[1]), float(pos[0]))
+                            entry["street_view_url"] = street_view_url(
+                                float(pos[1]), float(pos[0]),
+                                STREET_VIEW_PANOIDS.get(f"{pos[0]:.6f},{pos[1]:.6f}"),
+                            )
                         text = entry.get("text") or ""
                         if "This is a map, not a photograph" in text:
                             entry["text"] = text.split(" The journal includes")[0]
