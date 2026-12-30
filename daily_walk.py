@@ -530,6 +530,45 @@ class VercelBlobStateStore:
 
 STREET_VIEW_PANOIDS = {
     "-58.467498,-34.973388": "MAis0AWCmvEKJTOpKSe_OQ",
+    "-58.379391,-34.627079": "JXELGs7IgHFC9-5PscMYYA",
+}
+
+STREET_VIEW_ENTRIES = {
+    "-58.467498,-34.973388": {
+        "image": "/static/daily/rest-maps/resting-point-2026-12-30.jpg",
+        "text": (
+            "Rest stop 1 on Ruta Provincial 58. "
+            "I walk along the edge of the dark asphalt with the sun high and hard overhead, the clear blue "
+            "sky stretching uninterrupted above me and the white dashes of the road marking my path as "
+            "heat rises from the pavement under my feet. To my left the grass is short and sun-baked, "
+            "giving way to a shallow, dry ditch where brown stalks have gone brittle and the wind moves "
+            "through them in a dry whisper, and I pause a moment at a concrete culvert set into the bank, "
+            "its dark round mouth staring out toward the road. Across the quiet service lane a white-cabbed, "
+            "blue dump truck sits parked and still, and beyond it the land opens into a wide, grassy field "
+            "shaded by tall, leafy trees, their green crowns rustling softly while a neat row of narrow "
+            "pines marches away toward the distance, a tall streetlamp and a low metal guardrail standing "
+            "out against the grass as I keep walking, listening to the faint hum of the far road and the "
+            "stir of leaves and feeling the bright, open air on my skin."
+        ),
+    },
+    "-58.379391,-34.627079": {
+        "image": "/static/daily/rest-maps/resting-point-frondizi-2026-12-30.jpg",
+        "text": (
+            "Rest stop 1 on Autopista Presidente Arturo Frondizi. "
+            "I walk along the narrow shoulder of a broad, elevated highway with the sun high and almost "
+            "directly overhead, its bright glare making me squint and turning the asphalt pale and hot under "
+            "my feet, while traffic rushes past on my left and, beyond the low metal guardrail on my right, "
+            "streams in the opposite direction. The steady roar of tires and engines fills the air, broken "
+            "by the whirr of a motorcycle ahead of me and the occasional distant horn, and each passing car "
+            "sends a warm gust of exhaust-scented wind across my face. Tall double lamp posts recede into "
+            "the distance on my side of the road, their shadows stretching across the white lane markings, "
+            "and on the far side of the highway white and beige apartment buildings rise behind trees, one "
+            "topped by a large, faded billboard. Far ahead on the left, two pointed church spires stand out "
+            "against the clear blue sky above a cluster of trees and rooftops, and I keep walking toward "
+            "them, mindful of the cars and aware of how exposed and bright and noisy it feels to be out "
+            "here in the open air."
+        ),
+    },
 }
 
 
@@ -737,13 +776,9 @@ class DailyWalkState:
         entries = leg.get("journal") or []
         changed = False
         for index, entry in enumerate(entries):
-            is_target = (
-                leg.get("date") == "2026-12-30"
-                and int(entry.get("stop_number", 1)) == 1
-                and entry.get("position") is not None
-                and abs(float(entry["position"][0]) - (-58.467498)) < 0.0001
-                and abs(float(entry["position"][1]) - (-34.973388)) < 0.0001
-            )
+            position = entry.get("position")
+            coord = f"{position[0]:.6f},{position[1]:.6f}" if position else None
+            is_target = coord in STREET_VIEW_ENTRIES
             if entry.get("image") and not is_target:
                 continue
             try:
@@ -756,24 +791,12 @@ class DailyWalkState:
             except Exception:
                 continue
             if rebuilt:
-                if is_target:
-                    rebuilt["image"] = "/static/daily/rest-maps/resting-point-2026-12-30.jpg"
+                sv = STREET_VIEW_ENTRIES.get(coord)
+                if sv:
+                    rebuilt["image"] = sv["image"]
                     rebuilt["image_attribution"] = "Google Street View · © Google"
                     rebuilt["source"] = "Google Street View"
-                    rebuilt["text"] = (
-                        "Rest stop 1 on Ruta Provincial 58. "
-                        "I walk along the edge of the dark asphalt with the sun high and hard overhead, the clear blue "
-                        "sky stretching uninterrupted above me and the white dashes of the road marking my path as "
-                        "heat rises from the pavement under my feet. To my left the grass is short and sun-baked, "
-                        "giving way to a shallow, dry ditch where brown stalks have gone brittle and the wind moves "
-                        "through them in a dry whisper, and I pause a moment at a concrete culvert set into the bank, "
-                        "its dark round mouth staring out toward the road. Across the quiet service lane a white-cabbed, "
-                        "blue dump truck sits parked and still, and beyond it the land opens into a wide, grassy field "
-                        "shaded by tall, leafy trees, their green crowns rustling softly while a neat row of narrow "
-                        "pines marches away toward the distance, a tall streetlamp and a low metal guardrail standing "
-                        "out against the grass as I keep walking, listening to the faint hum of the far road and the "
-                        "stir of leaves and feeling the bright, open air on my skin."
-                    )
+                    rebuilt["text"] = sv["text"]
                 entries[index] = rebuilt
                 changed = True
         return changed
