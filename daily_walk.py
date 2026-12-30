@@ -491,8 +491,11 @@ STREET_VIEW_PANOIDS = {
 }
 
 
-def street_view_url(lon, lat, pano=None):
-    """Google Maps Street View link built from coordinates (renders the panorama)."""
+def street_view_url(lat, lon, pano=None):
+    """Google Maps Street View link built from coordinates (renders the panorama).
+
+    Latitude always comes first, then longitude (LAT,LNG).
+    """
     return f"https://www.google.com/maps/@?api=1&map_action=pano&viewpoint={lat},{lon}"
 
 
