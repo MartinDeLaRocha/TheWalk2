@@ -610,20 +610,20 @@ def describe_stop_image(image_path, route_name="", stop_number=1):
         "Escribí exactamente un párrafo en primera persona, de 50 palabras como máximo, sobre lo que ves y oís al caminar. "
         "No menciones Street View, mapas, imágenes ni cámaras. No uses listas."
     )
-    google_key = _secret("google_api_key.txt")
+    google_key = _secret("gemini_api_key.txt")
     if not google_key:
         return None
-    for model in ["gemini-2.0-flash", "gemini-1.5-flash"]:
+    for model in ["gemini-3.8-flash", "gemini-2.5-flash"]:
         try:
             payload = {"contents": [{"parts": [
                 {"text": prompt},
                 {"inline_data": {"mime_type": "image/jpeg", "data": image_b64}},
             ]}]}
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={google_key}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             request = urllib.request.Request(
                 url,
                 data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
+                headers={"Content-Type": "application/json", "X-Goog-Api-Key": google_key},
                 method="POST",
             )
             with urllib.request.urlopen(request, timeout=60) as resp:
