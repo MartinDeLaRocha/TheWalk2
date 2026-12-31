@@ -688,6 +688,28 @@ def describe_stop_image(image_path, route_name="", stop_number=1):
                 )
             except Exception:
                 pass
+    gemini_key = _secret("google_api_key.txt")
+    if gemini_key:
+        for model in ["gemini-2.0-flash", "gemini-1.5-flash"]:
+            try:
+                payload = {"contents": [{"parts": [
+                    {"text": prompt},
+                    {"inline_data": {"mime_type": "image/jpeg", "data": image_b64}},
+                ]}]}
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gemini_key}"
+                request = urllib.request.Request(
+                    url,
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(request, timeout=60) as resp:
+                    body = json.loads(resp.read().decode("utf-8"))
+                parts = body.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                if parts and parts[0].get("text"):
+                    return parts[0]["text"].strip()
+            except Exception:
+                pass
     return None
 
 
