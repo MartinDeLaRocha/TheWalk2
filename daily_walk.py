@@ -570,6 +570,18 @@ STREET_VIEW_ENTRIES = {
             "here in the open air."
         ),
     },
+    "-58.372061,-34.653231": {
+        "image": "/static/daily/rest-maps/streetview-257eed3b0dd6.jpg",
+        "text": (
+            "Rest stop 2 on Autopista Presidente Arturo Frondizi. I start walking along the shoulder under a sun so bright and high in the clear blue sky that I have to squint and my shadow stays short and hard at my feet, the asphalt hot enough that heat seems to rise off it in waves and makes the air shimmer above the lanes. To my left a long, weather-stained concrete wall runs beside me behind a low green railing, and above me the dark steel frames of overhead signs pass by with their backs turned, while to my right the guardrail separates me from the steady flow of cars, a white van, and a long green-and-white bus, all moving past in a constant rumble of engines and tires that fills the air. I step carefully over the faded white dashes and the raised edge of the rumble strip, feeling grit under my shoes and warm wind against my legs, and as I go on I can hear the hum grow closer and see tall floodlight poles and the first distant buildings of the city appearing through the haze ahead."
+        ),
+    },
+    "-58.365659,-34.676347": {
+        "image": "/static/daily/rest-maps/streetview-ab78dbf8e3d5.jpg",
+        "text": (
+            "Rest stop 3 on General Güemes. I am walking along a wide, tiled sidewalk on a bright, cloudy day, the sun breaking through often enough to warm the pavement under my shoes as I pass a huge, leafless tree with dark, knotted branches reaching up toward the crisscrossing black power lines overhead, and I can hear the low hum of traffic on the road to my right and the faint buzz of the wires in the wind. To my left a low fence borders an open lot where a few motorcycles are parked, and beyond it the city stretches out flat under a pale sky, while across the street the unmistakable golden arches of a McDonald's stand out against its dark building, the smell of exhaust and warm asphalt mixing in the air as I keep walking past more bare trees and tall street lamps, my feet steady on the pavement beside the yellow-edged curb, listening to distant engines and feeling the breeze shift through the branches above me."
+        ),
+    },
 }
 
 
@@ -641,10 +653,15 @@ def describe_rest_stop_with_amd(image_path, route_name="", stop_number=1):
             headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
             method="POST",
         )
-        with urllib.request.urlopen(request, timeout=120) as resp:
+        with urllib.request.urlopen(request, timeout=30) as resp:
             body = json.loads(resp.read().decode("utf-8"))
         return body["choices"][0]["message"]["content"].strip()
-    except Exception:
+    except Exception as exc:
+        try:
+            with open("/home/thewalk2/amd_fetch.log", "a", encoding="utf-8") as log:
+                log.write(f"{image_path} :: {type(exc).__name__}: {exc}\n")
+        except Exception:
+            pass
         return None
 
 
