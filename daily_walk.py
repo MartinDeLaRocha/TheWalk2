@@ -627,9 +627,28 @@ def fetch_street_view_image(lat, lon, cache_dir=None):
     return None
 
 
-def describe_rest_stop_with_amd(image_path, route_name="", stop_number=1):
-    key = _secret("amd_api_key.txt")
-    if not key or not Path(image_path).exists():
+def _chat_completions_vlm(base_url, api_key, model, image_b64, prompt, timeout=60):
+    payload = {
+        "model": model,
+        "messages": [{"role": "user", "content": [
+            {"type": "text", "text": prompt},
+            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_b64}"}},
+        ]}],
+    }
+    request = urllib.request.Request(
+        base_url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+    return body["choices"][0]["message"]["content"].strip()
+
+
+def describe_stop_image(image_path, route_name="", stop_number=1):
+    """Describe the street-view image with a VLM API call (NVIDIA first, OpenRouter fallback)."""
+    if not Path(image_path).exists():
         return None
     import base64
     image_b64 = base64.b64encode(Path(image_path).read_bytes()).decode("utf-8")
@@ -639,30 +658,37 @@ def describe_rest_stop_with_amd(image_path, route_name="", stop_number=1):
         "Do not mention Street View, maps, that this is an image, a camera, or a viewpoint. "
         "Do not describe the image itself; describe the walk and the surroundings. Do not use bullet points or headings."
     )
-    payload = {
-        "model": "Muse-Glimmer-1.5-30B",
-        "messages": [{"role": "user", "content": [
-            {"type": "text", "text": prompt},
-            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_b64}"}},
-        ]}],
-    }
-    try:
-        request = urllib.request.Request(
-            "https://api.tokenlab.amd.com/v1/chat/completions",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
-            method="POST",
-        )
-        with urllib.request.urlopen(request, timeout=30) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-        return body["choices"][0]["message"]["content"].strip()
-    except Exception as exc:
-        try:
-            with open("/home/thewalk2/amd_fetch.log", "a", encoding="utf-8") as log:
-                log.write(f"{image_path} :: {type(exc).__name__}: {exc}\n")
-        except Exception:
-            pass
-        return None
+    nvidia_key = _secret("nvidia_api_key.txt")
+    if nvidia_key:
+        for model in [
+            "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+            "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        ]:
+            try:
+                return _chat_completions_vlm(
+                    "https://integrate.api.nvidia.com/v1/chat/completions",
+                    nvidia_key, model, image_b64, prompt, timeout=60,
+                )
+            except Exception as exc:
+                try:
+                    with open("/home/thewalk2/amd_fetch.log", "a", encoding="utf-8") as log:
+                        log.write(f"{image_path} :: {model} :: {type(exc).__name__}: {exc}\n")
+                except Exception:
+                    pass
+    openrouter_key = _secret("openrouter_api_key.txt")
+    if openrouter_key:
+        for model in [
+            "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+            "google/gemma-4-31b-it:free",
+        ]:
+            try:
+                return _chat_completions_vlm(
+                    "https://openrouter.ai/api/v1/chat/completions",
+                    openrouter_key, model, image_b64, prompt, timeout=60,
+                )
+            except Exception:
+                pass
+    return None
 
 
 class DailyWalkState:
@@ -766,7 +792,7 @@ class DailyWalkState:
             image_source = "Google Street View"
             image_attribution = "Google Street View · © Google"
             absolute = Path(__file__).resolve().parent / "static" / street_view_image.lstrip("/static/")
-            description = describe_rest_stop_with_amd(absolute, current_name, stop_index)
+            description = describe_stop_image(absolute, current_name, stop_index)
             if description:
                 prefix = f"Rest stop {stop_index} on {current_name}. " if current_name else f"Rest stop {stop_index}. "
                 text = prefix + description
