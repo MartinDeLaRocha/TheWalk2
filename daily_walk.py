@@ -600,7 +600,7 @@ def _chat_completions_vlm(base_url, api_key, model, image_b64, prompt, timeout=6
 
 
 def describe_stop_image(image_path, route_name="", stop_number=1):
-    """Describe the street-view image with a VLM API call (NVIDIA first, OpenRouter fallback)."""
+    """Describe the street-view image with the Google token (Gemini)."""
     if not Path(image_path).exists():
         return None
     import base64
@@ -610,56 +610,31 @@ def describe_stop_image(image_path, route_name="", stop_number=1):
         "Escribí exactamente un párrafo en primera persona, de 50 palabras como máximo, sobre lo que ves y oís al caminar. "
         "No menciones Street View, mapas, imágenes ni cámaras. No uses listas."
     )
-    nvidia_key = _secret("nvidia_api_key.txt")
-    if nvidia_key:
-        for model in [
-            "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-            "nvidia/nemotron-3.5-super-vl-120b-a12b",
-        ]:
+    google_key = _secret("google_api_key.txt")
+    if not google_key:
+        return None
+    for model in ["gemini-2.0-flash", "gemini-1.5-flash"]:
+        try:
+            payload = {"contents": [{"parts": [
+                {"text": prompt},
+                {"inline_data": {"mime_type": "image/jpeg", "data": image_b64}},
+            ]}]}
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={google_key}"
+            request = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(request, timeout=60) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            parts = body.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+            if parts and parts[0].get("text"):
+                return parts[0]["text"].strip()
+        except Exception as exc:
             try:
-                return _chat_completions_vlm(
-                    "https://integrate.api.nvidia.com/v1/chat/completions",
-                    nvidia_key, model, image_b64, prompt, timeout=60,
-                )
-            except Exception as exc:
-                try:
-                    with open("/home/thewalk2/amd_fetch.log", "a", encoding="utf-8") as log:
-                        log.write(f"{image_path} :: {model} :: {type(exc).__name__}: {exc}\n")
-                except Exception:
-                    pass
-    openrouter_key = _secret("openrouter_api_key.txt")
-    if openrouter_key:
-        for model in [
-            "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-            "google/gemma-4-31b-it:free",
-        ]:
-            try:
-                return _chat_completions_vlm(
-                    "https://openrouter.ai/api/v1/chat/completions",
-                    openrouter_key, model, image_b64, prompt, timeout=60,
-                )
-            except Exception:
-                pass
-    gemini_key = _secret("google_api_key.txt")
-    if gemini_key:
-        for model in ["gemini-2.0-flash", "gemini-1.5-flash"]:
-            try:
-                payload = {"contents": [{"parts": [
-                    {"text": prompt},
-                    {"inline_data": {"mime_type": "image/jpeg", "data": image_b64}},
-                ]}]}
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gemini_key}"
-                request = urllib.request.Request(
-                    url,
-                    data=json.dumps(payload).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
-                )
-                with urllib.request.urlopen(request, timeout=60) as resp:
-                    body = json.loads(resp.read().decode("utf-8"))
-                parts = body.get("candidates", [{}])[0].get("content", {}).get("parts", [])
-                if parts and parts[0].get("text"):
-                    return parts[0]["text"].strip()
+                with open("/home/thewalk2/amd_fetch.log", "a", encoding="utf-8") as log:
+                    log.write(f"{image_path} :: google {model} :: {type(exc).__name__}: {exc}\n")
             except Exception:
                 pass
     return None
