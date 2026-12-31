@@ -124,6 +124,7 @@ function renderState(state) {
     lines.push(`Ruta de hoy: ${distance(leg.route.distance_m)} · desvío de red ${Math.round(leg.snap_distance_m)} m`);
     const percent = Number(status.progress_percent || 0).toFixed(0);
     lines.push(`Progreso: ${percent}% · ${distance(status.distance_m)} caminados / ${distance(status.remaining_distance_m)} restantes`);
+    lines.push(`Próximo descanso: ${status.next_rest_distance_m ? distance(status.next_rest_distance_m) : "—"}`);
     lines.push(`ETA: ${localTime(status.estimated_arrival_at)}`);
     const step = Number.isInteger(status.current_step_index) ? leg.route.steps[status.current_step_index] : null;
     if (step && !status.completed) lines.push(`Siguiente: ${step.instruction} (${distance(step.distance_m)})`);
