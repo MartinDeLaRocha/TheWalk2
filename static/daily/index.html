@@ -1,77 +1,73 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#07120d">
-  <title>TheWalk Text · Buenos Aires</title>
+  <title>The Walk · Buenos Aires</title>
   <link rel="stylesheet" href="/static/daily/styles.css">
   <script defer src="/static/daily/app.js"></script>
 </head>
 <body>
   <main class="terminal">
     <header class="masthead">
-      <pre class="banner" aria-label="TheWalk Text ASCII title">
-┌────────────────────────────────────────────────────┐
-│  THE WALK / TEXT                      BUENOS AIRES │
-│  Based on The Walk by Roni Bandini                 │
-└────────────────────────────────────────────────────┘
-</pre>
-      <p class="status-line"><span class="lamp" aria-hidden="true"></span><span id="connection-state">CONNECTING TO THE WALKER…</span></p>
+      <pre class="banner" aria-label="The Walk ASCII title">
+████████╗██╗  ██╗███████╗    ██╗    ██╗ █████╗ ██╗     ██╗  ██╗
+╚══██╔══╝██║  ██║██╔════╝    ██║    ██║██╔══██╗██║     ██║ ██╔╝
+   ██║   ███████║█████╗      ██║ █╗ ██║███████║██║     █████╔╝
+   ██║   ██╔══██║██╔══╝      ██║███╗██║██╔══██║██║     ██╔═██╗
+   ██║   ██║  ██║███████╗    ╚███╔███╔╝██║  ██║███████╗██║  ██╗
+   ╚═╝   ╚═╝  ╚═╝╚══════╝     ╚══╝╚══╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+      </pre>
     </header>
 
     <section class="panel" aria-labelledby="position-title">
-      <h1 id="position-title">CURRENT POSITION</h1>
-      <pre id="current-position" class="readout">Loading daily route…</pre>
+      <h1 id="position-title">POSICIÓN ACTUAL</h1>
+      <pre id="current-position" class="readout">Cargando ruta diaria…</pre>
       <p id="notice" class="notice" role="status" aria-live="polite"></p>
-      <button id="retry-route" type="button" hidden>Retry today’s route</button>
-      <pre id="route-history" class="route-history"></pre>
-    </section>
+      <button id="retry-route" type="button" hidden>Reintentar ruta de hoy</button>
 
-
-
-    <section class="panel" aria-labelledby="map-shots-title">
-      <h2 id="map-shots-title">MAP SCREENSHOTS</h2>
-      <p class="hint">Complete map snapshots, both fitted to the whole map: the current route, and every route made today. The interactive map is always current.</p>
+      <h2>Mapa de ubicación</h2>
       <div class="map-shots">
         <figure>
           <img src="/static/daily/screenshot-full-route.png" width="780" height="380"
-               alt="Complete map of the current walking route with the start, destination and simulated position">
-          <figcaption>Complete map · current leg</figcaption>
+               alt="Mapa completo de la ruta actual con el inicio, el destino y la posición simulada">
+          <figcaption>Mapa completo · ruta actual</figcaption>
         </figure>
         <figure>
           <img src="/static/daily/screenshot-position.png" width="780" height="380"
-               alt="Complete map of every route made today with the simulated position">
-          <figcaption>Complete map · all routes today</figcaption>
+               alt="Mapa completo de todas las rutas de hoy con la posición simulada">
+          <figcaption>Mapa completo · todas las rutas de hoy</figcaption>
         </figure>
       </div>
-      <p class="hint" style="margin:12px 0 0"><a href="/static/daily/full-route-map.html">Open the interactive full-route map →</a></p>
-    </section>
+      <p class="hint" style="margin:12px 0 0"><a href="/static/daily/full-route-map.html">Abrir el mapa interactivo del camino completo →</a></p>
 
-    <section class="panel" aria-labelledby="stats-title">
-      <h2 id="stats-title">JOURNEY STATISTICS</h2>
-      <pre id="stats" class="readout">Distance walked: —
-Active walking time: —
-Rest time: —
-Total simulated time: —
-Daily routes: —</pre>
+      <h2>Estadísticas del viaje</h2>
+      <pre id="stats" class="readout">Distancia recorrida: —
+Tiempo caminando: —
+Tiempo de descanso: —
+Tiempo total simulado: —
+Rutas diarias: —</pre>
     </section>
-
 
     <section class="panel" aria-labelledby="journal-title">
-      <h2 id="journal-title">REST-STOP JOURNAL</h2>
-      <div id="journal" class="journal"><p class="empty">No rest stops logged yet.</p></div>
+      <h2 id="journal-title">DIARIO DE VIAJE</h2>
+      <div id="journal" class="journal"><p class="empty">Aún no hay paradas registradas.</p></div>
     </section>
 
     <details class="panel about" open>
-      <summary>ABOUT THIS PROJECT</summary>
+      <summary>ACERCA DE</summary>
       <div class="about-copy">
-        <p>TheWalk Text is a shared, text-only virtual walking simulation that begins at the Obelisco in Buenos Aires. On the first visit each Buenos Aires calendar day, it chooses one random bearing, snaps the candidate to the pedestrian network, and keeps it only when a walking route with geometry and directions reaches the snapped point. When that route is finished it starts the next destination from the arrival point, so the ride continues through the day.</p>
-        <p>The position advances at a fixed pace of 90 seconds per 100 m; after each 120-minute walk interval it pauses for a 30-minute rest. At each pause, the journal records nearby named OpenStreetMap features and the routed street when available.</p>
+        <p>The Walk es una simulación de caminata virtual compartida que comienza en el Obelisco de Buenos Aires. En la primera visita de cada día elige un rumbo aleatorio y lo ajusta a la red peatonal; cuando la ruta termina, arranca la siguiente desde el punto de llegada, y el viaje continúa durante todo el día.</p>
+        <p>La posición avanza a un ritmo fijo de 90 segundos cada 100 m. Cada parada registra una foto de Street View y un diario escrito con IA, y por la noche (22:00–08:00) la caminata descansa.</p>
       </div>
     </details>
 
-    <footer>THE WALK / TEXT · BUENOS AIRES · SYNTHETIC JOURNEY · <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">OSM attribution</a></footer>
+    <footer>
+      <span id="settings"></span>
+      <span>The Walk synthetic journey, based on <a href="https://github.com/ronibandini/TheWalk" rel="noreferrer">Roni Bandini The Walk</a> installation</span>
+      · <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">OSM attribution</a>
+    </footer>
   </main>
 </body>
 </html>

@@ -22,15 +22,15 @@ function duration(seconds) {
   const minutes = Math.floor((value % 3600) / 60);
   const remainder = value % 60;
   if (hours) return `${hours} h ${minutes} min`;
-  if (minutes) return `${minutes} min ${remainder} sec`;
-  return `${remainder} sec`;
+  if (minutes) return `${minutes} min ${remainder} s`;
+  return `${remainder} s`;
 }
 
 function localTime(value) {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat("es-AR", {
     timeZone: "America/Argentina/Buenos_Aires",
     day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
   }).format(date);
@@ -42,7 +42,7 @@ function renderJournal(entries) {
   if (!entries || !entries.length) {
     const empty = document.createElement("p");
     empty.className = "empty";
-    empty.textContent = "No rest stops logged yet. The journal is created when the walker reaches a rest interval.";
+    empty.textContent = "Aún no hay paradas registradas. El diario se crea cuando la caminata llega a un descanso.";
     target.append(empty);
     return;
   }
@@ -51,13 +51,13 @@ function renderJournal(entries) {
     block.className = "entry";
     const meta = document.createElement("div");
     meta.className = "meta";
-    meta.textContent = `${entry.date} · stop ${entry.stop_number} · ${localTime(entry.timestamp)} · ${entry.source}`;
+    meta.textContent = `${entry.date} · parada ${entry.stop_number} · ${localTime(entry.timestamp)} · ${entry.source}`;
     block.append(meta);
     if (entry.image) {
       const image = document.createElement("img");
       image.className = "journal-map";
       image.src = entry.image;
-      image.alt = `Street map at rest stop ${entry.stop_number}`;
+      image.alt = `Vista en la parada ${entry.stop_number}`;
       image.loading = "lazy";
       block.append(image);
     }
@@ -69,7 +69,7 @@ function renderJournal(entries) {
       link.href = entry.street_view_url;
       link.target = "_blank";
       link.rel = "noopener";
-      link.textContent = "Open Street View";
+      link.textContent = "Abrir Street View";
       block.append(link);
     }
     target.append(block);
@@ -79,51 +79,68 @@ function renderJournal(entries) {
 function renderHistory(state) {
   const lines = [];
   for (const leg of state.route_history || []) {
-    const prefix = leg.completed ? "DONE" : "PARTIAL";
-    lines.push(`${prefix} ${leg.date}  ${distance(leg.distance_walked_m)} walked  bearing ${Number(leg.bearing_degrees).toFixed(1)}°  → ${leg.destination.label}`);
+    const prefix = leg.completed ? "HECHA" : "PARCIAL";
+    lines.push(`${prefix} ${leg.date}  ${distance(leg.distance_walked_m)} caminados  rumbo ${Number(leg.bearing_degrees).toFixed(1)}°  → ${leg.destination.label}`);
   }
   const current = state.current_leg;
   if (current) {
-    lines.push(`TODAY ${current.date}  ${distance(current.route.distance_m)} planned  bearing ${Number(current.bearing_degrees).toFixed(1)}°  → ${current.destination.label}`);
+    lines.push(`HOY ${current.date}  ${distance(current.route.distance_m)} previstos  rumbo ${Number(current.bearing_degrees).toFixed(1)}°  → ${current.destination.label}`);
   }
   const routeHistoryEl = byId("route-history");
-  if (routeHistoryEl) routeHistoryEl.textContent = lines.length ? lines.join("\n") : "No route history yet.";
+  if (routeHistoryEl) routeHistoryEl.textContent = lines.length ? lines.join("\n") : "Aún no hay historial de rutas.";
+}
+
+function renderSettings(state) {
+  const el = byId("settings");
+  if (!el) return;
+  const s = state.settings || {};
+  const pace = Number(s.pace_seconds_per_100m) || 90;
+  const blockMin = Number(s.walk_block_minutes) || 45;
+  const km = (blockMin * 60 / pace * 100 / 1000).toFixed(0);
+  const rest = Number(s.rest_delay_minutes) || 30;
+  const night = `${String(s.nightly_rest_start_hour).padStart(2, "0")}:00–${String(s.nightly_rest_end_hour).padStart(2, "0")}:00`;
+  el.textContent = `Paradas cada ${km} km · Descanso ${rest} min · Descanso nocturno ${night} · Ritmo ${pace} s/100 m · `;
 }
 
 function renderState(state) {
-  byId("connection-state").textContent = state.generation_error ? "ROUTE SERVICE UNAVAILABLE" : "CONNECTED · SHARED VIRTUAL WALKER";
-  byId("notice").textContent = state.generation_error || "Position and stats update every five minutes; a new daily leg is generated on the first visit of the Buenos Aires day.";
+  const notice = byId("notice");
+  if (notice) notice.textContent = state.generation_error || "";
   byId("retry-route").hidden = !state.generation_error;
   const leg = state.current_leg;
   const status = state.status;
   const position = state.current_position || [state.origin.lon, state.origin.lat];
   const lines = [
-    `Date: ${state.today} (Buenos Aires)`,
-    `Coordinates: ${Number(position[1]).toFixed(5)}, ${Number(position[0]).toFixed(5)}`,
+    `Fecha: ${state.today} (Buenos Aires)`,
+    `Coordenadas: ${Number(position[1]).toFixed(5)}, ${Number(position[0]).toFixed(5)}`,
   ];
   if (leg && status) {
-    const mode = status.completed ? "ARRIVED" : status.resting_now ? "RESTING" : "WALKING";
-    lines.push(`State: ${mode}`);
-    lines.push(`Bearing today: ${Number(leg.bearing_degrees).toFixed(1)}°`);
-    lines.push(`Destination: ${leg.destination.label}`);
-    lines.push(`Today's route: ${distance(leg.route.distance_m)}; snap offset ${Math.round(leg.snap_distance_m)} m`);
-    lines.push(`Progress: ${distance(status.distance_m)} walked / ${distance(status.remaining_distance_m)} remaining`);
+    let mode;
+    if (status.completed) mode = "Llegada";
+    else if (status.resting_reason === "nightly") mode = "Descanso nocturno";
+    else if (status.resting_now) mode = "Descanso diario";
+    else mode = "Caminando";
+    lines.push(`Estado: ${mode}`);
+    lines.push(`Yendo a: ${leg.destination.label}`);
+    lines.push(`Ruta de hoy: ${distance(leg.route.distance_m)} · desvío de red ${Math.round(leg.snap_distance_m)} m`);
+    const percent = Number(status.progress_percent || 0).toFixed(0);
+    lines.push(`Progreso: ${percent}% · ${distance(status.distance_m)} caminados / ${distance(status.remaining_distance_m)} restantes`);
     lines.push(`ETA: ${localTime(status.estimated_arrival_at)}`);
     const step = Number.isInteger(status.current_step_index) ? leg.route.steps[status.current_step_index] : null;
-    if (step && !status.completed) lines.push(`Next: ${step.instruction} (${distance(step.distance_m)})`);
+    if (step && !status.completed) lines.push(`Siguiente: ${step.instruction} (${distance(step.distance_m)})`);
   } else if (state.generation_error) {
-    lines.push("Today's destination is waiting for a successful pedestrian-route lookup.");
+    lines.push("El destino de hoy está esperando una ruta peatonal válida.");
   }
   byId("current-position").textContent = lines.join("\n");
   renderHistory(state);
   const stats = state.stats || {};
   byId("stats").textContent = [
-    `Distance actually walked: ${distance(stats.distance_m)}`,
-    `Active walking time: ${duration(stats.walking_seconds)}`,
-    `Rest time: ${duration(stats.rest_seconds)}`,
-    `Simulated walk + rest time: ${duration(stats.elapsed_seconds)}`,
-    `Daily routes made: ${stats.route_count || 0}`,
+    `Distancia recorrida: ${distance(stats.distance_m)}`,
+    `Tiempo caminando: ${duration(stats.walking_seconds)}`,
+    `Tiempo de descanso: ${duration(stats.rest_seconds)}`,
+    `Tiempo total simulado: ${duration(stats.elapsed_seconds)}`,
+    `Rutas diarias: ${stats.route_count || 0}`,
   ].join("\n");
+  renderSettings(state);
   renderJournal(state.journal || []);
 }
 
@@ -131,11 +148,10 @@ async function refresh() {
   try {
     renderState(await api("/api/state"));
   } catch (error) {
-    byId("connection-state").textContent = "CONNECTION ERROR";
-    byId("notice").textContent = error.message;
+    const notice = byId("notice");
+    if (notice) notice.textContent = error.message;
   }
 }
-
 
 byId("retry-route").addEventListener("click", async () => {
   const button = byId("retry-route");
@@ -143,7 +159,8 @@ byId("retry-route").addEventListener("click", async () => {
   try {
     renderState(await api("/api/retry-route", {}));
   } catch (error) {
-    byId("notice").textContent = error.message;
+    const notice = byId("notice");
+    if (notice) notice.textContent = error.message;
   } finally {
     button.disabled = false;
   }

@@ -214,6 +214,7 @@ def route_status(route, settings, started_at, now):
         "current_position": position,
         "current_step_index": current_step_index,
         "resting_now": resting and not completed,
+        "resting_reason": "nightly" if (in_night and not completed) else ("daily" if (resting and not completed) else None),
         "rest_count": rest_count,
         "next_rest_distance_m": next_rest_distance,
         "completed": completed,
@@ -534,55 +535,7 @@ STREET_VIEW_PANOIDS = {
     "-58.379391,-34.627079": "JXELGs7IgHFC9-5PscMYYA",
 }
 
-STREET_VIEW_ENTRIES = {
-    "-58.467498,-34.973388": {
-        "image": "/static/daily/rest-maps/resting-point-2026-12-30.jpg",
-        "text": (
-            "Rest stop 1 on Ruta Provincial 58. "
-            "I walk along the edge of the dark asphalt with the sun high and hard overhead, the clear blue "
-            "sky stretching uninterrupted above me and the white dashes of the road marking my path as "
-            "heat rises from the pavement under my feet. To my left the grass is short and sun-baked, "
-            "giving way to a shallow, dry ditch where brown stalks have gone brittle and the wind moves "
-            "through them in a dry whisper, and I pause a moment at a concrete culvert set into the bank, "
-            "its dark round mouth staring out toward the road. Across the quiet service lane a white-cabbed, "
-            "blue dump truck sits parked and still, and beyond it the land opens into a wide, grassy field "
-            "shaded by tall, leafy trees, their green crowns rustling softly while a neat row of narrow "
-            "pines marches away toward the distance, a tall streetlamp and a low metal guardrail standing "
-            "out against the grass as I keep walking, listening to the faint hum of the far road and the "
-            "stir of leaves and feeling the bright, open air on my skin."
-        ),
-    },
-    "-58.379391,-34.627079": {
-        "image": "/static/daily/rest-maps/resting-point-frondizi-2026-12-30.jpg",
-        "text": (
-            "Rest stop 1 on Autopista Presidente Arturo Frondizi. "
-            "I walk along the narrow shoulder of a broad, elevated highway with the sun high and almost "
-            "directly overhead, its bright glare making me squint and turning the asphalt pale and hot under "
-            "my feet, while traffic rushes past on my left and, beyond the low metal guardrail on my right, "
-            "streams in the opposite direction. The steady roar of tires and engines fills the air, broken "
-            "by the whirr of a motorcycle ahead of me and the occasional distant horn, and each passing car "
-            "sends a warm gust of exhaust-scented wind across my face. Tall double lamp posts recede into "
-            "the distance on my side of the road, their shadows stretching across the white lane markings, "
-            "and on the far side of the highway white and beige apartment buildings rise behind trees, one "
-            "topped by a large, faded billboard. Far ahead on the left, two pointed church spires stand out "
-            "against the clear blue sky above a cluster of trees and rooftops, and I keep walking toward "
-            "them, mindful of the cars and aware of how exposed and bright and noisy it feels to be out "
-            "here in the open air."
-        ),
-    },
-    "-58.372061,-34.653231": {
-        "image": "/static/daily/rest-maps/streetview-257eed3b0dd6.jpg",
-        "text": (
-            "Rest stop 2 on Autopista Presidente Arturo Frondizi. I start walking along the shoulder under a sun so bright and high in the clear blue sky that I have to squint and my shadow stays short and hard at my feet, the asphalt hot enough that heat seems to rise off it in waves and makes the air shimmer above the lanes. To my left a long, weather-stained concrete wall runs beside me behind a low green railing, and above me the dark steel frames of overhead signs pass by with their backs turned, while to my right the guardrail separates me from the steady flow of cars, a white van, and a long green-and-white bus, all moving past in a constant rumble of engines and tires that fills the air. I step carefully over the faded white dashes and the raised edge of the rumble strip, feeling grit under my shoes and warm wind against my legs, and as I go on I can hear the hum grow closer and see tall floodlight poles and the first distant buildings of the city appearing through the haze ahead."
-        ),
-    },
-    "-58.365659,-34.676347": {
-        "image": "/static/daily/rest-maps/streetview-ab78dbf8e3d5.jpg",
-        "text": (
-            "Rest stop 3 on General Güemes. I am walking along a wide, tiled sidewalk on a bright, cloudy day, the sun breaking through often enough to warm the pavement under my shoes as I pass a huge, leafless tree with dark, knotted branches reaching up toward the crisscrossing black power lines overhead, and I can hear the low hum of traffic on the road to my right and the faint buzz of the wires in the wind. To my left a low fence borders an open lot where a few motorcycles are parked, and beyond it the city stretches out flat under a pale sky, while across the street the unmistakable golden arches of a McDonald's stand out against its dark building, the smell of exhaust and warm asphalt mixing in the air as I keep walking past more bare trees and tall street lamps, my feet steady on the pavement beside the yellow-edged curb, listening to distant engines and feeling the breeze shift through the branches above me."
-        ),
-    },
-}
+STREET_VIEW_ENTRIES = {}
 
 
 def street_view_url(lat, lon, pano=None):
@@ -653,10 +606,9 @@ def describe_stop_image(image_path, route_name="", stop_number=1):
     import base64
     image_b64 = base64.b64encode(Path(image_path).read_bytes()).decode("utf-8")
     prompt = (
-        "You are writing a journal entry from the perspective of a person walking through this location. "
-        "Write exactly one paragraph in first person about what you see, hear, and experience as you walk there. "
-        "Do not mention Street View, maps, that this is an image, a camera, or a viewpoint. "
-        "Do not describe the image itself; describe the walk and the surroundings. Do not use bullet points or headings."
+        "Escribís una entrada de diario desde la perspectiva de una persona caminando por este lugar. "
+        "Escribí exactamente un párrafo en primera persona, de 50 palabras como máximo, sobre lo que ves y oís al caminar. "
+        "No menciones Street View, mapas, imágenes ni cámaras. No uses listas."
     )
     nvidia_key = _secret("nvidia_api_key.txt")
     if nvidia_key:
@@ -804,7 +756,7 @@ class DailyWalkState:
             if walked_m < float(step.get("end_m") or 0.0):
                 current_name = str(step.get("name") or "")
                 break
-        text = describe_rest_stop(features, current_name, stop_index)
+        text = f"Parada {stop_index} en {current_name}." if current_name else f"Parada {stop_index}."
         image_url = None
         image_source = "Esri street-map image"
         image_attribution = REST_MAP_ATTRIBUTION
@@ -816,7 +768,7 @@ class DailyWalkState:
             absolute = Path(__file__).resolve().parent / "static" / street_view_image.lstrip("/static/")
             description = describe_stop_image(absolute, current_name, stop_index)
             if description:
-                prefix = f"Rest stop {stop_index} on {current_name}. " if current_name else f"Rest stop {stop_index}. "
+                prefix = f"Parada {stop_index} en {current_name}. " if current_name else f"Parada {stop_index}. "
                 text = prefix + description
         elif self.map_image_loader is not None and position:
             image_url = self.map_image_loader(float(position[1]), float(position[0]))
