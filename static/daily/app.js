@@ -102,73 +102,13 @@ function renderSettings(state) {
   el.textContent = `Paradas cada ${km} km · Descanso ${rest} min · Descanso nocturno ${night} · Ritmo ${pace} s/100 m · `;
 }
 
-const WALK_FRAMES = [
-  [
-    "      ##",
-    "     ####",
-    "     ####",
-    "      ##",
-    "  ##########",
-    "  ##       ##",
-    "  ##       ##",
-    "  ##########",
-    "     ##  ##",
-    "    ##   ##",
-  ].join("\n"),
-  [
-    "      ##",
-    "     ####",
-    "     ####",
-    "      ##",
-    "  ##########",
-    "  ##       ##",
-    "  ##       ##",
-    "  ##########",
-    "   ##    ##",
-    "  ##     ##",
-  ].join("\n"),
-];
-const REST_FRAMES = [
-  [
-    "      ##",
-    "     ####",
-    "     ####",
-    "      ##",
-    "  ##########",
-    "  ##  ##   ##",
-    "  ##  ##   ##",
-    "  ##########",
-    "     ######",
-    "    ##    ##",
-  ].join("\n"),
-];
-const SLEEP_FRAMES = [
-  [
-    "        zZ",
-    "  ##",
-    " ####",
-    " ####",
-    "  ##",
-    "  ##########",
-    "  ##       ##",
-    "  ##########",
-    "     ## ##",
-  ].join("\n"),
-];
-let walkerFrames = [""];
-let walkerFrame = 0;
-function drawWalkerFrame() {
-  const el = byId("walker-anim");
-  if (el) el.textContent = walkerFrames[walkerFrame % walkerFrames.length];
-}
 function renderWalker(status) {
-  if (!status) { walkerFrames = [""]; walkerFrame = 0; drawWalkerFrame(); return; }
-  if (status.completed) { walkerFrames = ["   🏁 LLEGADA"]; }
-  else if (status.resting_reason === "nightly") { walkerFrames = SLEEP_FRAMES; }
-  else if (status.resting_now) { walkerFrames = REST_FRAMES; }
-  else { walkerFrames = WALK_FRAMES; }
-  walkerFrame = 0;
-  drawWalkerFrame();
+  const el = byId("walker-gif");
+  if (!el) return;
+  if (status && status.completed) { el.src = "/static/daily/walking.gif"; return; }
+  if (status && status.resting_reason === "nightly") { el.src = "/static/daily/sleeping.gif"; return; }
+  if (status && status.resting_now) { el.src = "/static/daily/resting.gif"; return; }
+  el.src = "/static/daily/walking.gif";
 }
 
 function renderState(state) {
@@ -250,4 +190,3 @@ byId("retry-route").addEventListener("click", async () => {
 
 refresh();
 window.setInterval(refresh, 300_000);
-window.setInterval(() => { walkerFrame += 1; drawWalkerFrame(); }, 600);

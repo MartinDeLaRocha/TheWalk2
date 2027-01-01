@@ -607,7 +607,9 @@ def describe_stop_image(image_path, route_name="", stop_number=1):
     image_b64 = base64.b64encode(Path(image_path).read_bytes()).decode("utf-8")
     prompt = (
         "Escribís una entrada de diario desde la perspectiva de una persona caminando por este lugar. "
-        "Escribí exactamente un párrafo en primera persona, de 50 palabras como máximo, sobre lo que ves y oís al caminar. "
+        "Escribí un párrafo en primera persona, de 50 palabras como máximo, describiendo de forma seca, "
+        "directa y factual lo que ves, sin dramatizar ni embellecer. Por ejemplo, no digas 'contemplo la "
+        "hermosa casona', sino 'veo una casa grande de ladrillos en la esquina'. "
         "No menciones Street View, mapas, imágenes ni cámaras. No uses listas."
     )
     google_key = _secret("gemini_api_key.txt")
