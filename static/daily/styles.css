@@ -44,4 +44,15 @@ footer { margin-top:18px; color:var(--muted); font-size:11px; }
 .complete-frame { width:100%; height:680px; border:1px solid var(--line); background:#09170f; overflow:hidden; }
 .complete-frame iframe { display:block; width:100%; height:100%; border:0; }
 .location-map { display:block; width:100%; height:440px; border:1px solid var(--line); background:#09170f; }
+.walker-anim { min-height:56px; display:flex; align-items:center; justify-content:center; font-size:40px; line-height:1; margin:12px 0 4px; letter-spacing:2px; }
+.walker-anim .zz { color:var(--muted); font-size:18px; margin-left:6px; animation: sleep-float 1.6s ease-in-out infinite; }
+.walker-anim.walking { animation: walk-bob .5s ease-in-out infinite; }
+.walker-anim.walking::after { content:"▬▬▬▬▬▬▬▬"; display:block; color:#2c5a3e; font-size:14px; animation: ground-scroll 1s linear infinite; }
+.walker-anim.resting { animation: rest-bob 1.6s ease-in-out infinite; }
+.walker-anim.sleeping { animation: rest-bob 3s ease-in-out infinite; }
+.walker-anim.done { filter: drop-shadow(0 0 6px #8cff9d88); }
+@keyframes walk-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes rest-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes sleep-float { 0% { opacity:0; transform: translateY(4px); } 100% { opacity:1; transform: translateY(-8px); } }
+@keyframes ground-scroll { 0% { transform: translateX(0); } 100% { transform: translateX(-14px); } }
 @media (max-width:600px) { .complete-frame { height:520px; } }

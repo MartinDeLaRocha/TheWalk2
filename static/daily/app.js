@@ -102,6 +102,18 @@ function renderSettings(state) {
   el.textContent = `Paradas cada ${km} km · Descanso ${rest} min · Descanso nocturno ${night} · Ritmo ${pace} s/100 m · `;
 }
 
+function renderWalker(status) {
+  const el = byId("walker-anim");
+  if (!el) return;
+  el.classList.remove("walking", "resting", "sleeping", "done");
+  if (!status) { el.textContent = ""; return; }
+  if (status.completed) { el.classList.add("done"); el.textContent = "🏁"; return; }
+  if (status.resting_reason === "nightly") { el.classList.add("sleeping"); el.innerHTML = "😴 <span class=\"zz\">zZ</span>"; return; }
+  if (status.resting_now) { el.classList.add("resting"); el.textContent = "🧍"; return; }
+  el.classList.add("walking");
+  el.textContent = "🚶";
+}
+
 function renderState(state) {
   const notice = byId("notice");
   if (notice) notice.textContent = state.generation_error || "";
@@ -122,8 +134,12 @@ function renderState(state) {
     lines.push(`Estado: ${mode}`);
     lines.push(`Yendo a: ${leg.destination.label}`);
     lines.push(`Ruta de hoy: ${distance(leg.route.distance_m)} · desvío de red ${Math.round(leg.snap_distance_m)} m`);
-    const percent = Number(status.progress_percent || 0).toFixed(0);
-    lines.push(`Progreso: ${percent}% · ${distance(status.distance_m)} caminados / ${distance(status.remaining_distance_m)} restantes`);
+    const percent = Number(status.progress_percent || 0);
+    const pct = Math.max(0, Math.min(100, percent));
+    const width = 20;
+    const filled = Math.round(pct / 100 * width);
+    const bar = "[" + "█".repeat(filled) + "░".repeat(width - filled) + "]";
+    lines.push(`Progreso: ${bar} ${pct.toFixed(0)}% · ${distance(status.distance_m)} caminados / ${distance(status.remaining_distance_m)} restantes`);
     lines.push(`Próximo descanso: ${status.next_rest_distance_m ? distance(status.next_rest_distance_m) : "—"}`);
     lines.push(`ETA: ${localTime(status.estimated_arrival_at)}`);
     const step = Number.isInteger(status.current_step_index) ? leg.route.steps[status.current_step_index] : null;
@@ -132,6 +148,7 @@ function renderState(state) {
     lines.push("El destino de hoy está esperando una ruta peatonal válida.");
   }
   byId("current-position").textContent = lines.join("\n");
+  renderWalker(status);
   const mapEl = byId("location-map");
   if (mapEl && position && Number.isFinite(position[0]) && Number.isFinite(position[1])) {
     const lat = Number(position[1]), lon = Number(position[0]);
