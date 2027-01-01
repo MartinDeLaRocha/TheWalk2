@@ -132,6 +132,13 @@ function renderState(state) {
     lines.push("El destino de hoy está esperando una ruta peatonal válida.");
   }
   byId("current-position").textContent = lines.join("\n");
+  const mapEl = byId("location-map");
+  if (mapEl && position && Number.isFinite(position[0]) && Number.isFinite(position[1])) {
+    const lat = Number(position[1]), lon = Number(position[0]);
+    const d = 0.012;
+    const bbox = `${(lon - d).toFixed(5)},${(lat - d * 0.8).toFixed(5)},${(lon + d).toFixed(5)},${(lat + d * 0.8).toFixed(5)}`;
+    mapEl.src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat.toFixed(5)},${lon.toFixed(5)}`;
+  }
   renderHistory(state);
   const stats = state.stats || {};
   byId("stats").textContent = [
