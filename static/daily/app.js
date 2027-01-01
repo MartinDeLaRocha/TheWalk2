@@ -102,16 +102,73 @@ function renderSettings(state) {
   el.textContent = `Paradas cada ${km} km · Descanso ${rest} min · Descanso nocturno ${night} · Ritmo ${pace} s/100 m · `;
 }
 
-function renderWalker(status) {
+const WALK_FRAMES = [
+  [
+    "      ##",
+    "     ####",
+    "     ####",
+    "      ##",
+    "  ##########",
+    "  ##       ##",
+    "  ##       ##",
+    "  ##########",
+    "     ##  ##",
+    "    ##   ##",
+  ].join("\n"),
+  [
+    "      ##",
+    "     ####",
+    "     ####",
+    "      ##",
+    "  ##########",
+    "  ##       ##",
+    "  ##       ##",
+    "  ##########",
+    "   ##    ##",
+    "  ##     ##",
+  ].join("\n"),
+];
+const REST_FRAMES = [
+  [
+    "      ##",
+    "     ####",
+    "     ####",
+    "      ##",
+    "  ##########",
+    "  ##  ##   ##",
+    "  ##  ##   ##",
+    "  ##########",
+    "     ######",
+    "    ##    ##",
+  ].join("\n"),
+];
+const SLEEP_FRAMES = [
+  [
+    "        zZ",
+    "  ##",
+    " ####",
+    " ####",
+    "  ##",
+    "  ##########",
+    "  ##       ##",
+    "  ##########",
+    "     ## ##",
+  ].join("\n"),
+];
+let walkerFrames = [""];
+let walkerFrame = 0;
+function drawWalkerFrame() {
   const el = byId("walker-anim");
-  if (!el) return;
-  el.classList.remove("walking", "resting", "sleeping", "done");
-  if (!status) { el.textContent = ""; return; }
-  if (status.completed) { el.classList.add("done"); el.textContent = "🏁"; return; }
-  if (status.resting_reason === "nightly") { el.classList.add("sleeping"); el.innerHTML = "😴 <span class=\"zz\">zZ</span>"; return; }
-  if (status.resting_now) { el.classList.add("resting"); el.textContent = "🧍"; return; }
-  el.classList.add("walking");
-  el.textContent = "🚶";
+  if (el) el.textContent = walkerFrames[walkerFrame % walkerFrames.length];
+}
+function renderWalker(status) {
+  if (!status) { walkerFrames = [""]; walkerFrame = 0; drawWalkerFrame(); return; }
+  if (status.completed) { walkerFrames = ["   🏁 LLEGADA"]; }
+  else if (status.resting_reason === "nightly") { walkerFrames = SLEEP_FRAMES; }
+  else if (status.resting_now) { walkerFrames = REST_FRAMES; }
+  else { walkerFrames = WALK_FRAMES; }
+  walkerFrame = 0;
+  drawWalkerFrame();
 }
 
 function renderState(state) {
@@ -193,3 +250,4 @@ byId("retry-route").addEventListener("click", async () => {
 
 refresh();
 window.setInterval(refresh, 300_000);
+window.setInterval(() => { walkerFrame += 1; drawWalkerFrame(); }, 600);
